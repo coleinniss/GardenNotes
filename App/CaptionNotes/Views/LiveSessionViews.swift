@@ -929,6 +929,7 @@ final class RecordingPlayer {
         guard let url = recording.fileURL, let p = try? AVAudioPlayer(contentsOf: url) else { failed = true; return }
         p.prepareToPlay()
         player = p
+        failed = false
         duration = p.duration > 0 ? p.duration : recording.duration
     }
 
@@ -937,11 +938,16 @@ final class RecordingPlayer {
     func play() {
         guard let player else { return }
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            failed = true
+            return
+        }
         #endif
         if player.currentTime >= player.duration - 0.05 { player.currentTime = 0 }
-        player.play()
+        guard player.play() else { failed = true; return }
         isPlaying = true
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in

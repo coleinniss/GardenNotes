@@ -124,12 +124,12 @@ Live captions need microphone and speech recognition permission. The simulator c
 
 ## Known limits
 - No iCloud sync or live co-editing.
-- Widgets on a real iPad can't show your notes yet; that needs an App Group, which needs a paid Apple developer account.
+- To build the widgets with your own account, you need your own app IDs and App Group.
 - Captions don't label who is speaking, and some words may be lost between lines.
 - Name alerts, "What did I miss?" and reading a PDF beside captions are in the code but turned off in live sessions.
 - Synthesis notes are in the code, but their page controls have been removed for now.
 - The title undo test on iPad fails some of the time.
-- Microphone, Zotero and widget features need more testing on real devices.
+- Zotero import needs more testing with real libraries.
 
 ## License
 

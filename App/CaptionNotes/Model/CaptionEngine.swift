@@ -289,7 +289,8 @@ final class CaptionEngine {
         let mics = Microphones.shared
         #if os(iOS)
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: Microphones.bluetoothOption.union(.duckOthers))
+        // Not .measurement: it turns off the iPad's mic gain, so speech across a room records too quietly to hear.
+        try session.setCategory(.record, mode: .default, options: Microphones.bluetoothOption.union(.duckOthers))
         mics.applyPreferredInput()
         try session.setActive(true, options: .notifyOthersOnDeactivation)
         #endif

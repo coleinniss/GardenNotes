@@ -123,7 +123,11 @@ final class Microphones {
         }
         #else
         observer = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { Microphones.shared.refresh() }
+            MainActor.assumeIsolated {
+                // Playing a recording changes the route too. Refreshing then would switch back to recording and silence it.
+                guard AVAudioSession.sharedInstance().category != .playback else { return }
+                Microphones.shared.refresh()
+            }
         }
         #endif
     }
@@ -139,12 +143,11 @@ final class Microphones {
     /// A record-capable category, so the session lists every input (Bluetooth ones too).
     static func prepareSession(_ session: AVAudioSession) {
         guard session.category != .record, session.category != .playAndRecord else { return }
-        try? session.setCategory(.record, mode: .measurement, options: bluetoothOption)
+        try? session.setCategory(.record, mode: .default, options: bluetoothOption)
     }
 
     static var bluetoothOption: AVAudioSession.CategoryOptions {
-        if #available(iOS 26.0, *) { return [.allowBluetoothHFP] }
-        return [.allowBluetoothHFP]
+        [.allowBluetoothHFP]
     }
 
     /// Makes the chosen mic the session's preferred input (nil clears it).
