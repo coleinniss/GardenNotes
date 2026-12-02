@@ -1,0 +1,157 @@
+{
+  "about": "Mock library for screen recordings of Garden. Load it with the DEBUG launch argument: -CNMockData <path to this file>. Times are relative to launch (minutesAgo / daysAgo), so the library always looks fresh. Nothing is saved to the real library.",
+
+  "tagColors": {
+    "#class": "green",
+    "#class/bio": "teal",
+    "#class/stats": "blue",
+    "#thesis": "purple",
+    "#exam": "red",
+    "#question": "yellow"
+  },
+
+  "liveSession": {
+    "title": "Lecture 11: Photosynthesis",
+    "tags": "#class/bio #exam",
+    "captions": [
+      "Okay, let's pick up where we left off on Tuesday with the light reactions.",
+      "Everything today happens in the chloroplast, specifically on the thylakoid membrane.",
+      "Light hits photosystem two first, which is a little confusing because of the numbering.",
+      "That energy splits water, and that's where the oxygen we breathe actually comes from.",
+      "The electrons move down a transport chain, a lot like the one we saw in the mitochondria.",
+      "As they move, protons get pumped into the thylakoid space and build up a gradient.",
+      "ATP synthase lets those protons flow back out, and that flow makes ATP.",
+      "This part will be on the exam, so make sure you can draw the whole chain from memory.",
+      "Then photosystem one re-energizes the electrons and they end up on NADPH.",
+      "So the two products of the light reactions are ATP and NADPH, and both feed the Calvin cycle.",
+      "Question from the back: does this still happen on a cloudy day? Yes, just more slowly.",
+      "Next we'll look at how the Calvin cycle uses carbon dioxide to build sugar."
+    ]
+  },
+
+  "notes": [
+    {
+      "title": "Lecture 10: Cellular respiration",
+      "kind": "liveSession", "minutes": 48,
+      "createdMinutesAgo": 150, "modifiedMinutesAgo": 95,
+      "body": "Glycolysis → Krebs → electron transport. Most ATP comes from the last step.\n\n> “Glycolysis happens in the cytoplasm and doesn’t need oxygen at all.”\n> — Live, 2:14\n\n> “The electron transport chain is where about thirty-two of the ATP come from.”\n> — Live, 9:40\n\nAsk: why is the yield a range and not a single number?\n\n#class/bio #exam",
+      "transcript": [
+        { "t": 12,  "text": "Good morning everyone, today is all about how cells turn glucose into usable energy." },
+        { "t": 48,  "text": "We're going to follow one glucose molecule through three stages." },
+        { "t": 134, "text": "Glycolysis happens in the cytoplasm and doesn't need oxygen at all." },
+        { "t": 190, "text": "It splits glucose into two pyruvate and nets you two ATP." },
+        { "t": 262, "text": "If there's no oxygen, the cell falls back on fermentation, which is much less efficient." },
+        { "t": 331, "text": "With oxygen, pyruvate moves into the mitochondria for the Krebs cycle." },
+        { "t": 405, "text": "The Krebs cycle mostly makes electron carriers, NADH and FADH2, not much ATP directly." },
+        { "t": 498, "text": "Those carriers drop their electrons off at the inner mitochondrial membrane." },
+        { "t": 580, "text": "The electron transport chain is where about thirty-two of the ATP come from." },
+        { "t": 655, "text": "Oxygen is the final electron acceptor, which is why we need to breathe." },
+        { "t": 731, "text": "The folds of the inner membrane, the cristae, give it more surface area." },
+        { "t": 812, "text": "More surface area means more ATP synthase, and more ATP synthase means more energy." },
+        { "t": 903, "text": "You'll see textbooks say thirty to thirty-eight ATP; the range depends on the shuttle used." },
+        { "t": 990, "text": "This comparison with fermentation is definitely going to be on the midterm." },
+        { "t": 1075, "text": "For Thursday, read chapter nine and try the practice problems at the end." }
+      ],
+      "marks": [
+        { "line": 2,  "kind": "highlight", "color": "yellow", "range": [0, 10], "comment": "Anaerobic — no oxygen needed", "tags": ["#exam"] },
+        { "line": 4,  "kind": "highlight", "color": "peach", "comment": "Compare yields: fermentation vs. aerobic" },
+        { "line": 6,  "kind": "moment", "color": "blue" },
+        { "line": 8,  "kind": "highlight", "color": "green", "range": [4, 25], "comment": "~32 ATP here", "tags": ["#exam"] },
+        { "line": 10, "kind": "highlight", "color": "purple", "range": [24, 7], "comment": "Draw the cristae" },
+        { "line": 12, "kind": "highlight", "color": "pink", "comment": "Why a range? Ask in office hours", "tags": ["#question"] },
+        { "line": 13, "kind": "moment", "color": "peach", "comment": "On the midterm" }
+      ]
+    },
+    {
+      "title": "Thesis seminar: methods",
+      "kind": "liveSession", "minutes": 61,
+      "createdDaysAgo": 2, "modifiedDaysAgo": 2,
+      "body": "Dr. Okafor on interview methods. Reflexive memos after every interview.\n\n> “Write down what surprised you before you transcribe anything.”\n> — Live, 18:22\n\n#thesis/methods",
+      "transcript": [
+        { "t": 30,   "text": "Today I want to talk about how we position ourselves in interviews." },
+        { "t": 340,  "text": "Your presence changes what people are willing to tell you." },
+        { "t": 1102, "text": "Write down what surprised you before you transcribe anything." },
+        { "t": 2050, "text": "Captions in the room change who gets to take part, not just who can hear." },
+        { "t": 3300, "text": "Next week bring one memo you've written and we'll workshop it." }
+      ],
+      "marks": [
+        { "line": 2, "kind": "highlight", "color": "yellow", "comment": "Start doing this", "tags": ["#thesis/methods"] },
+        { "line": 3, "kind": "highlight", "color": "purple", "comment": "Quote for chapter 2", "tags": ["#thesis/ch2"] }
+      ]
+    },
+    {
+      "title": "Stats 210: Regression",
+      "kind": "liveSession", "minutes": 39,
+      "createdDaysAgo": 3, "modifiedDaysAgo": 3,
+      "body": "R² is variance explained, not whether the model is right.\n\n- [ ] Redo problem set 4, question 3\n\n#class/stats",
+      "transcript": [
+        { "t": 20,  "text": "Let's start with what a residual actually is." },
+        { "t": 410, "text": "R squared tells you how much variance the model explains, not whether it's correct." },
+        { "t": 1500, "text": "Always plot your residuals before you trust a regression." }
+      ],
+      "marks": [
+        { "line": 1, "kind": "highlight", "color": "blue", "comment": "Common mistake" }
+      ]
+    },
+    {
+      "title": "Questions for office hours",
+      "createdMinutesAgo": 40, "modifiedMinutesAgo": 10,
+      "body": "Do plant cells need both organelles? Why does fermentation yield so much less?\n\n- [ ] Ask about the ATP yield range (30–38)\n- [ ] Is the Calvin cycle on the midterm?\n- [x] Get slides for Lecture 9\n\n#question #class/bio"
+    },
+    {
+      "title": "Chloroplast vs. mitochondria",
+      "createdMinutesAgo": 200, "modifiedMinutesAgo": 70,
+      "body": "## Same idea, opposite direction\nBoth use an electron transport chain and ATP synthase. Mitochondria break sugar down; chloroplasts build it up.\n\n| | Mitochondria | Chloroplast |\n|---|---|---|\n| Input | Glucose + O₂ | Light + H₂O + CO₂ |\n| Output | ATP, CO₂, H₂O | Glucose, O₂ |\n| Membrane | Cristae | Thylakoids |\n\nBoth have their own DNA, evidence for endosymbiosis. #class/bio/energy\n\n#class/bio #exam"
+    },
+    {
+      "title": "Cell Biology, Ch. 9",
+      "kind": "pdf", "highlights": 12, "samplePDF": true,
+      "createdDaysAgo": 1, "modifiedMinutesAgo": 120,
+      "body": "Linked to Lecture 10 at 9:40\n\n#class/bio"
+    },
+    {
+      "title": "Midterm study plan",
+      "space": "Midterm plan",
+      "createdDaysAgo": 6, "modifiedDaysAgo": 1,
+      "body": "Review glycolysis first, then compare with Lecture 10.\n\n- [ ] Flashcards for the Krebs cycle\n- [ ] Practice exam, section B\n- [ ] Draw the light reactions from memory\n- [x] Book a study room for Sunday\n\n#exam"
+    },
+    {
+      "title": "Study group agenda",
+      "space": "Bio study group",
+      "createdDaysAgo": 4, "modifiedDaysAgo": 1,
+      "body": "Split the reading for Ch. 9 and 10. Jensen takes photosynthesis, Priya takes respiration.\n\nMeet Sunday 2pm, library room 3B.\n\n#class/bio"
+    },
+    {
+      "title": "Chapter 2 outline",
+      "createdDaysAgo": 5, "modifiedDaysAgo": 1,
+      "body": "#thesis/ch2\n\n## Argument\nAccess is a practice, not a feature. Captions change who can take part in a seminar, not only what they can hear.\n\n### Sources\n- Hall (2019), Ch. 3\n- Kim & Patel (2022)\n- Okafor seminar, reflexive memos"
+    },
+    {
+      "title": "Lit review: captioning in seminars",
+      "createdDaysAgo": 9, "modifiedDaysAgo": 3,
+      "body": "Three themes so far: timing, speaker labels, and trust in corrections.\n\nTiming matters most when people are asking questions. #thesis/lit\n\n#thesis"
+    },
+    {
+      "title": "Energy synthesis",
+      "synthesisOf": "#class/bio/energy",
+      "createdDaysAgo": 1, "modifiedMinutesAgo": 60,
+      "body": "> “Both have their own DNA, evidence for endosymbiosis.”\n> — Chloroplast vs. mitochondria\n\nCells run on ATP. Mitochondria and chloroplasts use the same machinery in opposite directions, and the folded membranes are what make both efficient."
+    },
+    {
+      "title": "Whiteboard, Nov 20",
+      "kind": "image", "count": 2,
+      "createdDaysAgo": 4, "modifiedDaysAgo": 4,
+      "body": "Electron transport chain sketch from study group #class/bio"
+    },
+    {
+      "title": "Call with Jensen",
+      "createdDaysAgo": 7, "modifiedDaysAgo": 7,
+      "body": "Poster draft due Dec 1. Lab meeting moved to Thursday.\n\n- [ ] Send figures by Friday"
+    },
+    {
+      "title": "Untitled idea",
+      "createdMinutesAgo": 300, "modifiedMinutesAgo": 300,
+      "body": "Could the transcript marks double as flashcards? Highlight = front, comment = back."
+    }
+  ]
+}

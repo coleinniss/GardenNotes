@@ -1,0 +1,26 @@
+# macOS
+.DS_Store
+
+# Xcode and Swift builds
+.build/
+DerivedData/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+*.ipa
+*.xcarchive
+
+# Signing files
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+
+# Local only
+.claude/
+Backups/
+Recordings/
+Garden status *.md
+Garden Live Sessions Interaction Redesign.md
+*.backup*

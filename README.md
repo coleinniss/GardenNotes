@@ -1,0 +1,136 @@
+# Garden
+
+Garden is a notes app for **iPad and Mac**. It brings live captions, notes, PDFs and tags together in one place. The look is slow and quiet, themed on wind, gardens and plants.
+
+It's built with SwiftUI and has no third-party code packages. Notes are kept on your device; there is no account and no iCloud sync yet.
+
+> **Status:** early version (0.1), in active development. The code still uses the app's first name, *CaptionNotes*, in folder, target and bundle names.
+
+## Features
+
+### Notes
+- Garden opens on a new note, ready to type.
+- **Formatting:** headings, bold, italic, underline, strikethrough, highlight, code, lists, quotes, checklists, tables, dates and web links.
+- **Smart paste:** text copied from the web or a document keeps its headings, lists and tables.
+- **Links:** `[[Note title]]` links one note to another. "Linked from" shows which notes link back, and renaming a note updates its links.
+- **Images:** add from the camera (iPad), photos, files or the clipboard. Garden can also read the text in a picture.
+- **Undo and redo** cover both the title and the text.
+- **Trash:** notes are kept for 30 days before they're deleted.
+- **Typography settings** change fonts, size, spacing and line width. Keyboard shortcuts can be changed too.
+
+### Tags and the knowledge garden
+- Type a `#tag` anywhere. Tags can be nested, like `#class/bio`, and color-coded.
+- A tag files **the part of the note it's in** (a paragraph, heading section, list item or table row). A tag in the title, or alone on its own line, files the whole note.
+- **Tagged parts** on a tag's page shows only those parts.
+- The **knowledge garden** draws your tags as a round garden. Top-level tags are beds, tags are plants, and plants grow as you tag more.
+
+### Live captions
+- Captions appear on the left while you take notes on the right. Audio can be replayed with the captions afterward.
+- Drag across words, or tap a line, then pick a **code** such as Question or Exam. The quote goes into your notes with its time and tag.
+- A **codebook** is a set of codes. Use the built-in six colors or make your own.
+- Choose and test a microphone, pause and resume, and change the caption size.
+
+### PDFs
+- Add PDFs by dragging them in or choosing a file.
+- The reader has highlight, underline, sticky note, text, area, drawing and eraser tools, plus search.
+- Coded highlights appear beside the PDF as quotes that cite the page. The original PDF is never changed.
+
+### Connections
+- **Apple Reminders:** optional two-way sync for checklists.
+- **Zotero (Mac):** import papers, citations and annotations from the Zotero app on the same Mac. Nothing is sent back to Zotero.
+- **Widgets:** New Note, To-do and Most Recent PDF.
+- **Sharing:** shared spaces and roles are saved on this device only. Invites send a copy of the note through the system share sheet.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Mic[Microphone] --> Engine[CaptionEngine]
+    Engine -->|finished lines| Store[NoteStore]
+    Editor[Note editor] <--> Store
+    PDF[PDF reader] <--> Store
+    Zotero[Zotero on Mac] --> Store
+    Reminders[Apple Reminders] <--> Store
+    Widgets[Widgets] <--> Store
+    Store <--> Files[(JSON file and attachments)]
+    Store --> Garden[Tags and knowledge garden]
+```
+
+- **Notes are text.** Formatting, tags, links and checkboxes are stored as Markdown-style text. The editor draws them as bubbles, checkboxes and tables.
+- **`NoteStore` holds the library.** Screens read and change notes through it. It saves a JSON file in Application Support, with PDFs, images and audio in an `Attachments` folder beside it.
+- **A damaged library is never overwritten.** If the file can't be read, Garden leaves it alone and saves to a recovery file.
+- **`Router` handles navigation:** which note, PDF, session or page is open.
+- **`CaptionEngine` makes captions** with Apple's Speech framework (`SFSpeechRecognizer`). A pause of 1.4 seconds ends a line.
+- **Garden works out tagged parts from the text.** `Passage` finds them, and `Garden` arranges them into beds and plants.
+
+### Privacy
+- Garden has no server of its own and no tracking.
+- Speech is recognized on the device when possible. If that isn't available or keeps failing, **audio may be sent to Apple's speech service**.
+- Zotero import only talks to the Zotero app on the same Mac.
+- Reminders sync uses whichever Reminders account you have set up, such as iCloud.
+
+## Project structure
+
+```text
+├── App/
+│   ├── CaptionNotes.xcodeproj    The app's Xcode project
+│   ├── CaptionNotes/             App code
+│   │   ├── Model/                Data, saving, captions, tags, sync
+│   │   ├── Views/                Screens and controls
+│   │   │   └── Reader/           PDF reader
+│   │   ├── Router.swift          Navigation
+│   │   └── Commands.swift        Menus and shortcuts
+│   ├── CaptionNotesWidgets/      Widgets
+│   ├── CaptionNotesTests/        Unit tests
+│   ├── GardenUITests/            Undo tests and demo recordings (iPad)
+│   └── Support/                  Info.plist and entitlements
+├── Sources/CaptionNotesUI/       Design system (Swift package)
+│   ├── Tokens/                   Colors, type, spacing, motion
+│   ├── Components/               Reusable controls
+│   ├── Widgets/                  Widget views and shared data
+│   └── Gallery/                  Component gallery
+├── Tests/                        Design system tests
+├── Example/                      Gallery app project
+├── MockData/                     Made-up notes for demos
+└── Scripts/                      Demo recording
+```
+
+| To change… | Start in |
+|---|---|
+| Saving and the note format | `Model/NoteStore.swift`, `Model/Note.swift` |
+| The editor | `Views/NoteEditor.swift`, `Views/NoteTextView.swift` |
+| Live captions | `Model/CaptionEngine.swift`, `Views/LiveSessionViews.swift` |
+| Codes and quotes | `Model/Codebook.swift`, `Model/LiveQuote.swift` |
+| Tags and the garden | `Model/Passage.swift`, `Model/Garden.swift` |
+| The PDF reader | `Views/PDFReaderView.swift`, `Views/Reader/` |
+| Reminders, Zotero, widgets | `Model/RemindersSync.swift`, `Model/Zotero.swift`, `Model/WidgetSync.swift` |
+
+Paths in this table are inside `App/CaptionNotes/`.
+
+## Run it
+
+**You need** iPadOS 18 or macOS 15 (or later) to run the app, and a recent version of Xcode to build it. It was last built with Xcode 27.2.
+
+1. Open `App/CaptionNotes.xcodeproj`. Close any other Xcode window that has this folder open.
+2. Choose the **Garden** scheme, or **Garden (Empty)** to start without sample notes.
+3. Choose an iPad simulator or **My Mac**, then press ⌘R. For a Mac or a real iPad, first set your own team under **Signing & Capabilities**. You may also need your own bundle IDs.
+
+Live captions need microphone and speech recognition permission. The simulator can play scripted captions; see [MockData/README.md](MockData/README.md).
+
+### Tests
+- **App tests:** run the Garden scheme on an iPad simulator with ⌘U. Running them on a Mac opens Garden with your real library.
+- **Design system tests:** run `swift test`.
+- **Component gallery:** open `Example/CaptionNotesGallery.xcodeproj`.
+
+## Known limits
+- No iCloud sync or live co-editing.
+- Widgets on a real iPad can't show your notes yet; that needs an App Group, which needs a paid Apple developer account.
+- Captions don't label who is speaking, and some words may be lost between lines.
+- Name alerts, "What did I miss?" and reading a PDF beside captions are in the code but turned off in live sessions.
+- Synthesis notes are in the code, but their page controls have been removed for now.
+- The title undo test on iPad fails some of the time.
+- Microphone, Zotero and widget features need more testing on real devices.
+
+## License
+
+[MIT](LICENSE)
