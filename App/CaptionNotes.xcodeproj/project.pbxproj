@@ -389,6 +389,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.captionnotes.CaptionNotes;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphone*]" = com.slowgarden.notes;
 				PRODUCT_MODULE_NAME = CaptionNotes;
 				PRODUCT_NAME = Garden;
 				SDKROOT = auto;
@@ -428,6 +429,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.captionnotes.CaptionNotes;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphone*]" = com.slowgarden.notes;
 				PRODUCT_MODULE_NAME = CaptionNotes;
 				PRODUCT_NAME = Garden;
 				SDKROOT = auto;
@@ -541,6 +543,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.captionnotes.CaptionNotes.Widgets;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphone*]" = com.slowgarden.notes.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SKIP_INSTALL = YES;
@@ -577,6 +580,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.captionnotes.CaptionNotes.Widgets;
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphone*]" = com.slowgarden.notes.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SKIP_INSTALL = YES;

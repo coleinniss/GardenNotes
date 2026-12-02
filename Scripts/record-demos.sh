@@ -30,7 +30,7 @@ xcrun simctl ui "$SIM" appearance light
 for t in $TESTS; do
   raw="$OUT/.raw-$t.mp4"; clip="$OUT/$t.mp4"
   rm -f "$raw" "$MARKER"
-  xcrun simctl terminate "$SIM" com.captionnotes.CaptionNotes 2>/dev/null
+  xcrun simctl terminate "$SIM" com.slowgarden.notes 2>/dev/null
   xcrun simctl io "$SIM" recordVideo --codec h264 --force "$raw" 2>/dev/null &
   rec=$!
   sleep 1.5

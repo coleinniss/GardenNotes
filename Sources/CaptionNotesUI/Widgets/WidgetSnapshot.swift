@@ -113,7 +113,9 @@ public enum WidgetLink {
 
 /// Reading and writing the shared files. Both sides use NSFileCoordinator so a widget tap and an app save don't collide.
 public enum WidgetShared {
-    public static let appGroup = "group.com.captionnotes.shared"
+    /// iPad only.
+    public static let appGroup = "group.com.slowgarden.notes"
+    /// Mac only: the iPad app has its own IDs (com.slowgarden.notes), set in the Xcode project.
     public static let widgetBundleID = "com.captionnotes.CaptionNotes.Widgets"
     public static let widgetKind = (newNote: "NewNoteWidget", todo: "TodoWidget", recentPDF: "RecentPDFWidget")
 

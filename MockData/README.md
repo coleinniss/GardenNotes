@@ -9,7 +9,7 @@ Times are relative (`minutesAgo` / `daysAgo`), so the library always looks curre
 Caption marks point at transcript lines by index (`line`). `range` is `[start, length]` within that line.
 
 ## Use it (DEBUG builds only)
-Launch arguments (in the scheme, or `xcrun simctl launch booted com.captionnotes.CaptionNotes …`):
+Launch arguments (in the scheme, or `xcrun simctl launch booted com.slowgarden.notes …`):
 
 | Argument | What it does |
 |---|---|
