@@ -31,8 +31,6 @@ extension NSAttributedString.Key {
     static let cnNoteLink = NSAttributedString.Key("CNNoteLink")
     /// An image line ("![](image-….jpg)"); the value is an `ImageDrawing`.
     static let cnImage = NSAttributedString.Key("CNImage")
-    /// A hidden part of a long tag ("introseminar" in "#edu/introseminar/survey"), drawn as the value ("…").
-    static let cnTagFold = NSAttributedString.Key("CNTagFold")
     /// A table row drawn as a grid; the value is a `TableRowDrawing`.
     static let cnTableRow = NSAttributedString.Key("CNTableRow")
     /// A coded quote's card: the value is its code's color, for the card's outline (and its bar).
@@ -435,16 +433,6 @@ struct NoteStyler {
             storage.addAttributes([.cnTagBubble: fill, .foregroundColor: ink,
                                    .font: bodyFont(size, .medium)], range: range)
             if code != nil { storage.addAttribute(.cnCodeChip, value: true, range: range) }
-            // A long tag shows "…" for each part before the last. With the caret in it, the whole tag shows.
-            for part in NoteMarkup.foldedParts(ofTag: ns.substring(with: range)) {
-                let r = NSRange(location: range.location + part.location, length: part.length)
-                hide(r)
-                let dots = NSAttributedString(string: "…", attributes: [.font: font(at: r.location), .foregroundColor: ink])
-                let end = NSRange(location: NSMaxRange(r) - 1, length: 1)
-                let kern = storage.attribute(.kern, at: end.location, effectiveRange: nil) as? CGFloat ?? 0
-                storage.addAttribute(.kern, value: kern + dots.size().width, range: end)
-                storage.addAttribute(.cnTagFold, value: dots, range: r)
-            }
             // A code's chip is wider, so it gets a little more room on each side.
             let pad = Self.chipRoom(code: code != nil) + tracking
             storage.addAttribute(.kern, value: pad, range: NSRange(location: NSMaxRange(range) - 1, length: 1))
@@ -480,9 +468,8 @@ struct NoteStyler {
     /// The text of one cell, with **bold** shown as bold and tags in the accent color.
     private func cellText(_ raw: String, font: PlatformFont) -> NSAttributedString {
         let out = NSMutableAttributedString(string: raw, attributes: [.font: font, .foregroundColor: PlatformColor(CNColor.textPrimary)])
-        for range in NoteMarkup.tagRanges(in: raw).reversed() {
+        for range in NoteMarkup.tagRanges(in: raw) {
             out.addAttribute(.foregroundColor, value: PlatformColor(CNColor.accentText), range: range)
-            out.replaceCharacters(in: range, with: TagLabel.short((raw as NSString).substring(with: range)))
         }
         for match in Self.boldRegex.matches(in: out.string, range: NSRange(location: 0, length: out.length)).reversed() {
             let bold = NSMutableAttributedString(attributedString: out.attributedSubstring(from: match.range(at: 1)))
@@ -782,15 +769,6 @@ final class NoteLayoutManager: NSLayoutManager {
         super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
         guard let storage = textStorage else { return }
         let chars = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
-        storage.enumerateAttribute(.cnTagFold, in: chars) { value, range, _ in
-            guard let dots = value as? NSAttributedString, range.location < storage.length else { return }
-            // From the hidden part's own start, even when only some of it is being redrawn.
-            var whole = NSRange()
-            _ = storage.attribute(.cnTagFold, at: range.location, longestEffectiveRange: &whole,
-                                  in: NSRange(location: 0, length: storage.length))
-            guard let box = textRects(forCharacterRange: NSRange(location: whole.location, length: 1)).first else { return }
-            dots.draw(at: CGPoint(x: box.minX + origin.x, y: box.minY + origin.y))
-        }
         storage.enumerateAttribute(.cnTableRow, in: chars) { value, range, _ in
             guard let row = value as? TableRowDrawing, range.length > 0,
                   let box = tableRowBox(row, at: range.location, origin: origin) else { return }

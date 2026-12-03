@@ -3,7 +3,6 @@
 //  plus the small edits behind Return, Tab and tapping a checkbox. Pure, so it's easy to test.
 
 import Foundation
-import CaptionNotesUI
 
 /// Replace `range` with `text`.
 struct TextReplacement: Equatable {
@@ -23,19 +22,6 @@ enum NoteMarkup {
             while r.length > 2, ns.character(at: NSMaxRange(r) - 1) == 0x2F { r.length -= 1 }
             return r
         }
-    }
-
-    /// The parts of a long tag shown as "…": every one before the last (TagLabel).
-    static func foldedParts(ofTag tag: String) -> [NSRange] {
-        guard TagLabel.short(tag) != tag else { return [] }
-        let ns = tag as NSString
-        var result: [NSRange] = []
-        var start = 1
-        for i in 1..<ns.length where ns.character(at: i) == 0x2F {
-            if i > start { result.append(NSRange(location: start, length: i - start)) }
-            start = i + 1
-        }
-        return result
     }
 
     /// The tag being typed: the caret is inside it or right after its last character.

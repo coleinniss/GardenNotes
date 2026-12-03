@@ -564,7 +564,7 @@ struct CaptionLineEditor: View {
             FlowLayout(spacing: 6) {
                 ForEach(mark.tags, id: \.self) { tag in
                     Button { store.updateMark(mark.id, in: note.id) { $0.tags.removeAll { $0 == tag } } } label: {
-                        HStack(spacing: 3) { Text(TagLabel.short(tag)); Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
+                        HStack(spacing: 3) { Text(tag); Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
                             .cnTextStyle(.labelSmall).foregroundStyle(CNColor.accentText)
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(Capsule().fill(CNColor.accentSubtle))
@@ -809,7 +809,7 @@ struct CaptionMarksSidebar: View {
                         Text(LinkedText.attributed(mark.comment)).cnTextStyle(.footnote).foregroundStyle(CNColor.textSecondary).lineLimit(2)
                     }
                     if !mark.tags.isEmpty {
-                        Text(mark.tags.map { TagLabel.short($0) }.joined(separator: " ")).cnTextStyle(.labelSmall).foregroundStyle(CNColor.accentText).lineLimit(1)
+                        Text(mark.tags.joined(separator: " ")).cnTextStyle(.labelSmall).foregroundStyle(CNColor.accentText).lineLimit(1)
                     }
                 }
             }

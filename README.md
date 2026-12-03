@@ -12,7 +12,6 @@ It's built with SwiftUI and has no third-party code packages. Notes are kept on 
 - **iCloud sync (new, off by default):** notes, tags, tag colors, highlights, pictures, PDFs and recordings. Turn it on in **Settings › iCloud**.
 - **Import:** bring in Markdown, text files, folders and Bear exports, with their tables and links.
 - **Tables and links** from Bear now work on both iPad and Mac.
-- **Shorter tags:** long tags show as `#…/…/survey`, so they fit.
 - **Cleaner links:** `[[Note title]]` shows as a link in tagged parts and annotations.
 - **New libraries** start with one welcome note instead of sample notes.
 

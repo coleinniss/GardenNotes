@@ -454,7 +454,7 @@ struct ColoredTagChip: View {
         let color = store.color(for: tag)?.color
         HStack(spacing: 4) {
             if let color { Circle().fill(color).frame(width: 6, height: 6) }
-            Text(TagLabel.short(tag)).lineLimit(1).accessibilityLabel(tag)
+            Text(tag)
         }
         .cnTextStyle(.meta)
         .foregroundStyle(selected ? CNColor.accentText : (color == nil ? CNColor.textSecondary : CNColor.textPrimary))

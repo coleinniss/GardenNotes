@@ -327,7 +327,7 @@ struct StickyEditor: View {
                 Button("Done") { model.closeSticky() }
                     .buttonStyle(.plain).cnTextStyle(.meta).foregroundStyle(CNColor.accentText)
                     .keyboardShortcut(.return, modifiers: .command)
-                ForEach(annotation.tags, id: \.self) { Text(TagLabel.short($0)).accessibilityLabel($0).cnTextStyle(.meta).foregroundStyle(Palette.neutral800.opacity(0.7)) }
+                ForEach(annotation.tags, id: \.self) { Text($0).cnTextStyle(.meta).foregroundStyle(Palette.neutral800.opacity(0.7)) }
             }
         }
         .padding(CNSpace.s3)

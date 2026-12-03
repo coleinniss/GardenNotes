@@ -332,7 +332,7 @@ struct NoteEditor: View {
 
     private var navBar: some View {
         HStack(spacing: CNSpace.s4) {
-            BackLink(title: router.showsGarden ? "Knowledge garden" : router.filter.shortTitle) { router.closeNote() }
+            BackLink(title: router.showsGarden ? "Knowledge garden" : router.filter.title) { router.closeNote() }
             Spacer()
             if let note = store.note(noteID), let sharing = store.sharing(for: note) {
                 Button { manageSharing(note) } label: { AvatarStack(sharing.people.prefix(4).map(\.participant)) }

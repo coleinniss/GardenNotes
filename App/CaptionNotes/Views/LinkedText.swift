@@ -1,6 +1,6 @@
 //  LinkedText.swift
 //  Text outside the editor (tagged parts, annotations) with its "[[Title]]" links shown as the title, in the link
-//  color. Clicking one opens that note. Long tags are shown short.
+//  color. Clicking one opens that note.
 
 import SwiftUI
 import CaptionNotesUI
@@ -24,8 +24,7 @@ enum LinkedText {
 
     /// - Parameter markdown: whether to show bold and italics (else the text is as written).
     static func attributed(_ text: String, markdown: Bool = false) -> AttributedString {
-        let short = TagParser.shortened(text)
-        let ns = short as NSString
+        let ns = text as NSString
         var out = AttributedString()
         func plain(_ s: String) -> AttributedString {
             guard markdown else { return AttributedString(s) }
@@ -33,8 +32,8 @@ enum LinkedText {
                 ?? AttributedString(s)
         }
         // Each link is swapped for one stand-in letter, so "**bold [[Title]]**" still reads as bold around it.
-        let links = NoteMarkup.links(in: short).filter { $0.inner.length > 0 }
-        let swapped = NSMutableString(string: short)
+        let links = NoteMarkup.links(in: text).filter { $0.inner.length > 0 }
+        let swapped = NSMutableString(string: text)
         for link in links.reversed() { swapped.replaceCharacters(in: link.full, with: "\u{E000}") }
         out = plain(swapped as String)
         for link in links {

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Taps note links outside plain text (tagged parts, table cells) and a shortened tag.
+/// Taps note links outside plain text (tagged parts, table cells).
 final class LinkUITests: XCTestCase {
     private let tag = "#edu/introductoryseminar00101/survey"
 
@@ -42,15 +42,5 @@ final class LinkUITests: XCTestCase {
         // The link in the table's second row (iPad Air 11-inch, portrait).
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 341, dy: 323)).tap()
         XCTAssertTrue(opened(app), "The table link should open its note")
-    }
-
-    func testTappingAShortTagShowsAllOfIt() throws {
-        let app = try launch(["-CNOpenNote", "Linker"])
-        let body = app.textViews["Note text"]
-        XCTAssertTrue(body.waitForExistence(timeout: 8))
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 500, dy: 217)).tap()
-        Thread.sleep(forTimeInterval: 1.5)
-        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "tag"; shot.lifetime = .keepAlways; add(shot)
-        XCTAssertTrue((body.value as? String ?? "").contains(tag), "The note keeps the whole tag")
     }
 }
