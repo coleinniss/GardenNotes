@@ -32,6 +32,12 @@ struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     header
 
+                    if DemoMode.isOn {
+                        Text("Demo notes · nothing is saved")
+                            .cnTextStyle(.footnote).foregroundStyle(CNColor.textSecondary)
+                            .padding([.horizontal, .bottom], CNSpace.s2)
+                    }
+
                     gardenRow
 
                     // "Notes" is All notes, and folds open to show the lists inside it.

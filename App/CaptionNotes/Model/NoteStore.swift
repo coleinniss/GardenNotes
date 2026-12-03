@@ -18,8 +18,8 @@ final class NoteStore {
     private(set) var couldNotReadLibrary = false
     @ObservationIgnored private let writer = LibraryWriter()
     private var saveTask: Task<Void, Never>?
-    /// Keeps the widgets current (only for the real library, not the empty demo one).
-    @ObservationIgnored private(set) lazy var widgets: WidgetSync? = fileURL == NoteStore.defaultURL ? WidgetSync(store: self) : nil
+    /// Keeps the widgets current (the real library; in a demo, the made-up notes take their place).
+    @ObservationIgnored private(set) lazy var widgets: WidgetSync? = fileURL == NoteStore.defaultURL || DemoMode.isOn ? WidgetSync(store: self) : nil
     /// Two-way sync with Apple Reminders when it's turned on in Settings (real library only).
     @ObservationIgnored private(set) lazy var reminders: RemindersSync? = fileURL == NoteStore.defaultURL ? RemindersSync(store: self) : nil
 
@@ -105,6 +105,7 @@ final class NoteStore {
     static func forLaunch(arguments: [String] = ProcessInfo.processInfo.arguments) -> NoteStore {
         #if DEBUG
         if let mock = MockLibrary.store(arguments: arguments) { return mock }
+        if DemoMode.isOn { return DemoMode.makeStore() }
         #endif
         if arguments.contains("-CNEmptyLibrary") {
             return NoteStore(fileURL: url(named: "CaptionNotes-Empty.json"), seed: [])

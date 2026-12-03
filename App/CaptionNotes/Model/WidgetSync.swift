@@ -61,7 +61,8 @@ final class WidgetSync {
 
     /// Apply to-dos checked or unchecked in a widget to their notes.
     func applyWidgetActions() {
-        guard let store else { return }
+        // In a demo, checks made in a widget wait for your own library (made-up to-dos aren't in it, so those are dropped).
+        guard !DemoMode.isOn, let store else { return }
         let actions = WidgetShared.takeActions()
         guard !actions.isEmpty else { return }
         for action in actions {
