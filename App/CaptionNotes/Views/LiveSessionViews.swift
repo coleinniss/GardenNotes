@@ -982,8 +982,18 @@ final class RecordingPlayer {
 struct RecordingCard: View {
     let recording: SessionRecording
     let player: RecordingPlayer
+    @Environment(NoteStore.self) private var store
 
     var body: some View {
+        if let cloud = store.cloud, cloud.isOn, player.failed, !CloudFiles.isHere(recording.fileName) {
+            CloudFileStatus(files: cloud.files, name: recording.fileName, kind: "recording")
+                .onChange(of: cloud.files.arrivals) { player.load(recording) }
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
         HStack(spacing: CNSpace.s3) {
             Button { player.toggle() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")

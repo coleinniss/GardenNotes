@@ -3,6 +3,7 @@
 //  plus the small edits behind Return, Tab and tapping a checkbox. Pure, so it's easy to test.
 
 import Foundation
+import CaptionNotesUI
 
 /// Replace `range` with `text`.
 struct TextReplacement: Equatable {
@@ -22,6 +23,19 @@ enum NoteMarkup {
             while r.length > 2, ns.character(at: NSMaxRange(r) - 1) == 0x2F { r.length -= 1 }
             return r
         }
+    }
+
+    /// The parts of a long tag shown as "…": every one before the last (TagLabel).
+    static func foldedParts(ofTag tag: String) -> [NSRange] {
+        guard TagLabel.short(tag) != tag else { return [] }
+        let ns = tag as NSString
+        var result: [NSRange] = []
+        var start = 1
+        for i in 1..<ns.length where ns.character(at: i) == 0x2F {
+            if i > start { result.append(NSRange(location: start, length: i - start)) }
+            start = i + 1
+        }
+        return result
     }
 
     /// The tag being typed: the caret is inside it or right after its last character.
@@ -46,6 +60,40 @@ enum NoteMarkup {
     static func links(in text: String) -> [Link] {
         linkRegex.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length))
             .map { Link(full: $0.range, inner: $0.range(at: 1)) }
+    }
+
+    /// Where "|nickname" starts in a link's text ("∣" is a bar inside a table cell).
+    static func aliasBar(_ inner: String) -> NSRange? {
+        let r = (inner as NSString).rangeOfCharacter(from: CharacterSet(charactersIn: "|∣"))
+        return r.location == NSNotFound || r.location == 0 || NSMaxRange(r) == (inner as NSString).length ? nil : r
+    }
+
+    /// `text` with each "[[Title]]" as it reads: the title, or the nickname if it has one.
+    static func plainLinks(_ text: String) -> String {
+        let out = NSMutableString(string: text)
+        for link in links(in: text).reversed() {
+            let inner = out.substring(with: link.inner)
+            let shown = aliasBar(inner).map { (inner as NSString).substring(from: NSMaxRange($0)) } ?? inner
+            out.replaceCharacters(in: link.full, with: shown)
+        }
+        return out as String
+    }
+
+    /// The title a link's text names, without Bear's "|nickname".
+    static func linkTitle(_ inner: String) -> String {
+        let title = aliasBar(inner).map { (inner as NSString).substring(to: $0.location) } ?? inner
+        return title.replacingOccurrences(of: "\\/", with: "/").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Titles a link's text can mean, best first: as written, without a nickname, without a "/heading".
+    static func linkCandidates(_ inner: String) -> [String] {
+        var names = [inner.trimmingCharacters(in: .whitespaces), linkTitle(inner)]
+        var parts = linkTitle(inner).components(separatedBy: "/")
+        while parts.count > 1 {
+            parts.removeLast()
+            names.append(parts.joined(separator: "/").trimmingCharacters(in: .whitespaces))
+        }
+        return names.filter { !$0.isEmpty }
     }
 
     /// The link whose title the caret is in (being typed or edited).

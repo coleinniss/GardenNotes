@@ -12,6 +12,7 @@ struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             command(.newNote) { router.newNote(in: store) }
+            Button("Import Notes…") { router.showsNoteImport = true }
             command(.addPDF) { router.send(.pdf) }
             command(.startLiveSession) { router.showsStartSession = true }
                 .disabled(router.liveSessionID != nil)

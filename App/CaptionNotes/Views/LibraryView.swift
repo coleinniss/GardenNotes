@@ -21,11 +21,22 @@ struct LibraryView: View {
                     HStack(alignment: .center) {
                         LibraryTitle(filter: filter)
                         Spacer()
+                        if filter == .all {
+                            Button { router.showsNoteImport = true } label: {
+                                Label("Import", systemImage: "square.and.arrow.down")
+                                    .cnTextStyle(.labelSmall).foregroundStyle(CNColor.textSecondary)
+                                    .padding(.horizontal, CNSpace.s3).frame(minHeight: CNSpace.minTarget)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Add notes from Markdown, text or Bear files")
+                        }
                         if case .tag(let tag) = filter, !notes.isEmpty {
                             HStack(spacing: CNSpace.s1) {
                                 TaggedPartsButton(isOn: $showsTaggedParts, tag: tag)
                                 Button { router.showGarden(for: tag) } label: {
                                     Label("Garden", systemImage: "leaf")
+                                        .lineLimit(1).fixedSize()
                                         .cnTextStyle(.labelSmall).foregroundStyle(CNColor.textSecondary)
                                         .padding(.horizontal, CNSpace.s3).frame(minHeight: 32)
                                         .contentShape(Rectangle())
@@ -66,9 +77,13 @@ struct LibraryView: View {
             }
         }
         .cnAnimation(CNMotion.standard(), value: isDropTargeted)
+        .environment(\.tagScope, openTag)
         .pdfDropTarget(isTargeted: $isDropTargeted, router: router, onImport: added)
         .pdfImporter(isPresented: $showsPDFImporter, router: router, onImport: added)
     }
+
+    /// The tag whose page this is.
+    private var openTag: String? { if case .tag(let tag) = filter { tag } else { nil } }
 
     private func added(_ added: [Attachment]) {
         // A PDF dropped on the library becomes its own note, filed where you dropped it.
@@ -138,7 +153,9 @@ struct LibraryTitle: View {
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(store.color(for: tag)?.color ?? CNColor.textTertiary)
                     .accessibilityHidden(true)
-                Text(tag.dropFirst()).cnTextStyle(.h1).foregroundStyle(CNColor.textPrimary)
+                // The icon is the "#".
+                Text(TagLabel.short(tag, within: tag).dropFirst()).cnTextStyle(.h1).foregroundStyle(CNColor.textPrimary)
+                    .help(tag)
             } else {
                 Text(filter.title).cnTextStyle(.h1).foregroundStyle(CNColor.textPrimary)
             }
@@ -237,7 +254,7 @@ struct EmptyLibrary: View {
         case .liveSessions: ("No live sessions yet", "Start one above. Captions are saved with the session’s note.")
         case .pdfs: ("No PDFs yet", "Paste or drop a PDF into a note to add it.")
         case .todos: ("No open to-dos", "Type [ ] in any note to add one.")
-        case .tag(let t): ("Nothing tagged \(t)", "Add \(t) anywhere in a note to file it here.")
+        case .tag(let t): ("Nothing tagged \(TagLabel.short(t))", "Add \(t) anywhere in a note to file it here.")
         case .trash: ("Trash is empty", "Deleted notes stay here for \(NoteStore.trashDays) days, so you can put them back.")
         default: ("No notes yet", "Start a note to fill your library. Add a #tag anywhere to file it.")
         }

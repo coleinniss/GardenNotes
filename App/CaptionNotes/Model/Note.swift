@@ -56,7 +56,7 @@ struct Note: Identifiable, Codable, Hashable, Sendable {
             }
             let withoutTags = TagParser.strip(line).trimmingCharacters(in: .whitespaces)
             if !withoutTags.isEmpty {
-                return ["**", "[[", "]]"].reduce(line) { $0.replacingOccurrences(of: $1, with: "") }
+                return ["**", "[[", "]]"].reduce(NoteMarkup.plainLinks(line)) { $0.replacingOccurrences(of: $1, with: "") }
             }
         }
         return ""
@@ -120,6 +120,11 @@ enum TagParser {
         tag.dropFirst().split(separator: "/").last.map(String.init) ?? String(tag.dropFirst())
     }
 
+    /// `text` with long tags shown short ("#…/…/survey"), for previews.
+    static func shortened(_ text: String) -> String {
+        text.replacing(pattern) { String($0.output.1) + TagLabel.short("#" + $0.output.2) }
+    }
+
     static func strip(_ text: String) -> String {
         text.replacing(pattern) { String($0.output.1) }
     }
@@ -142,7 +147,7 @@ extension Note {
         }
         let snippet = self.snippet.isEmpty
             ? attachments.map { "\($0.title)  \($0.pageCount) page\($0.pageCount == 1 ? "" : "s")" }.joined(separator: ", ")
-            : self.snippet
+            : TagParser.shortened(self.snippet)
         let tags = self.tags
         var colors: [String: Color] = [:]
         for tag in tags { if let c = color(tag) { colors[tag] = c.color } }

@@ -26,13 +26,18 @@ enum Backlinks {
         a.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(b.trimmingCharacters(in: .whitespaces)) == .orderedSame
     }
 
+    /// Whether a link's text names this title, with or without Bear's "|nickname" or "/heading".
+    private static func names(_ inner: String, _ title: String) -> Bool {
+        NoteMarkup.linkCandidates(inner).contains { same($0, title) }
+    }
+
     /// The places in `text` that point at a note titled `title`, in order.
     static func references(to title: String, in text: String) -> [(kind: Backlink.Kind, context: String, range: NSRange)] {
         guard !title.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
         let ns = text as NSString
         var result: [(Backlink.Kind, String, NSRange)] = []
         var linkedLines = Set<Int>()
-        for link in NoteMarkup.links(in: text) where same(ns.substring(with: link.inner), title) {
+        for link in NoteMarkup.links(in: text) where names(ns.substring(with: link.inner), title) {
             let line = ns.lineRange(for: link.full)
             guard linkedLines.insert(line.location).inserted else { continue }
             result.append((.link, readable(ns.substring(with: line)), trimmed(line, in: ns)))
@@ -64,8 +69,13 @@ enum Backlinks {
         let ns = NSMutableString(string: text)
         var changed = false
         // Back to front, so earlier ranges stay valid.
-        for link in NoteMarkup.links(in: text).reversed() where same(ns.substring(with: link.inner), old) {
-            ns.replaceCharacters(in: link.inner, with: new)
+        for link in NoteMarkup.links(in: text).reversed() where names(ns.substring(with: link.inner), old) {
+            // Only the title changes; a nickname or heading after it stays.
+            let inner = ns.substring(with: link.inner)
+            let typed = inner.trimmingCharacters(in: .whitespaces)
+            let suffix = same(typed, old) || !typed.lowercased().hasPrefix(old.lowercased())
+                ? "" : String(typed.dropFirst(old.count))
+            ns.replaceCharacters(in: link.inner, with: new + suffix)
             changed = true
         }
         var lines: [NSRange] = []
@@ -85,6 +95,7 @@ enum Backlinks {
         for prefix in ["###### ", "##### ", "#### ", "### ", "## ", "# ", "- [ ] ", "- [x] ", "- [X] ", "- ", "* ", "> "] where l.hasPrefix(prefix) {
             l.removeFirst(prefix.count); break
         }
+        l = NoteMarkup.plainLinks(l)
         for mark in ["[[", "]]", "**", "__"] { l = l.replacingOccurrences(of: mark, with: "") }
         return l.trimmingCharacters(in: .whitespaces)
     }

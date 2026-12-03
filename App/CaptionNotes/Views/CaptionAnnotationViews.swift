@@ -564,7 +564,7 @@ struct CaptionLineEditor: View {
             FlowLayout(spacing: 6) {
                 ForEach(mark.tags, id: \.self) { tag in
                     Button { store.updateMark(mark.id, in: note.id) { $0.tags.removeAll { $0 == tag } } } label: {
-                        HStack(spacing: 3) { Text(tag); Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
+                        HStack(spacing: 3) { Text(TagLabel.short(tag)); Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
                             .cnTextStyle(.labelSmall).foregroundStyle(CNColor.accentText)
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(Capsule().fill(CNColor.accentSubtle))
@@ -777,14 +777,16 @@ struct CaptionMarksSidebar: View {
         let selected = annotator.editingMarkID == mark.id
         // A coded highlight shows its code ("Idea", with its symbol) rather than its color.
         let code = mark.tags.lazy.compactMap { Codebook.code(forTag: $0) }.first
-        return Button {
+        func choose() {
             if selectsOnTap {
                 annotator.select(mark.lineID)
                 annotator.editingMarkID = mark.id
             }
             annotator.scroll(to: mark.lineID)
             onPlay?(line?.start ?? mark.time)
-        } label: {
+        }
+        // Not a Button: links inside a button's text can't be clicked.
+        return Group {
             HStack(alignment: .top, spacing: CNSpace.s2) {
                 RoundedRectangle(cornerRadius: 2).fill(mark.color.fill).frame(width: 4)
                 VStack(alignment: .leading, spacing: 3) {
@@ -804,10 +806,10 @@ struct CaptionMarksSidebar: View {
                         .cnTextStyle(.footnote).foregroundStyle(CNColor.textPrimary).lineLimit(3)
                         .multilineTextAlignment(.leading)
                     if !mark.comment.isEmpty {
-                        Text(mark.comment).cnTextStyle(.footnote).foregroundStyle(CNColor.textSecondary).lineLimit(2)
+                        Text(LinkedText.attributed(mark.comment)).cnTextStyle(.footnote).foregroundStyle(CNColor.textSecondary).lineLimit(2)
                     }
                     if !mark.tags.isEmpty {
-                        Text(mark.tags.joined(separator: " ")).cnTextStyle(.labelSmall).foregroundStyle(CNColor.accentText).lineLimit(1)
+                        Text(mark.tags.map { TagLabel.short($0) }.joined(separator: " ")).cnTextStyle(.labelSmall).foregroundStyle(CNColor.accentText).lineLimit(1)
                     }
                 }
             }
@@ -817,7 +819,12 @@ struct CaptionMarksSidebar: View {
             .overlay(RoundedRectangle(cornerRadius: CNRadius.md).strokeBorder(selected ? CNColor.borderFocus : CNColor.borderDefault))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .onTapGesture { choose() }
+        .opensNoteLinks(from: note.id)
+        .pointingHand()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { choose() }
         .contextMenu {
             Button("Add to Notes", systemImage: "text.badge.plus") { annotator.toNotes(mark) }
             Button("Copy with Citation", systemImage: "doc.on.doc") { annotator.copy(mark) }

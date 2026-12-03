@@ -62,6 +62,7 @@ final class Router {
     var showsSettings = false
     /// File › Import from Zotero… (Mac).
     var showsZoteroImport = false
+    var showsNoteImport = false
     /// A menu command or shortcut for the open note's editor (Bold, Heading 1…). The editor runs it.
     private(set) var editorCommand: EditorCommand?
     /// A menu command or shortcut for the PDF Reader. The reader runs it.
@@ -392,17 +393,26 @@ final class Router {
         if changed > 0 { showToast(Toast(.success, "Updated links in \(changed) note\(changed == 1 ? "" : "s")")) }
     }
 
+    /// The note a "[[Title]]" link names. The whole text first (a title can have "/" in it), then without
+    /// "|nickname" or "/heading".
+    func linkedNote(title: String, from source: Note.ID?, in store: NoteStore) -> Note? {
+        NoteMarkup.linkCandidates(title).lazy.compactMap { name in
+            store.liveNotes.first { $0.displayTitle.caseInsensitiveCompare(name) == .orderedSame && $0.id != source }
+        }.first
+    }
+
     /// Follow a "[[Title]]" link: open the note with that title, or make it if there isn't one.
     func openLink(title: String, from source: Note.ID?, in store: NoteStore) {
         let t = title.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return }
-        if let target = store.liveNotes.first(where: { $0.displayTitle.caseInsensitiveCompare(t) == .orderedSame && $0.id != source }) {
+        if let target = linkedNote(title: t, from: source, in: store) {
             open(target.id, store: store)
         } else {
             let id = store.create()
-            store.update(id) { $0.title = t }
+            let title = NoteMarkup.linkTitle(t)
+            store.update(id) { $0.title = title }
             open(id, store: store)
-            showToast(Toast(.success, "New note  \(t)"))
+            showToast(Toast(.success, "New note  \(title)"))
         }
     }
 

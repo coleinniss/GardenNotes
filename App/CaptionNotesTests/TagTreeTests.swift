@@ -8,6 +8,17 @@ struct TagTreeTests {
     private let kids = ["apples", "birds", "clouds", "dunes", "elms", "ferns", "gulls", "herbs"]
     private var tags: [String] { ["#school", "#school/topic"] + kids.map { "#school/topic/\($0)" } + ["#work"] }
 
+    @Test func longTagsAreShownShort() {
+        #expect(TagLabel.short("#edu/introductoryseminar00101/survey") == "#…/…/survey")
+        #expect(TagLabel.short("#class/bio") == "#class/bio")
+        #expect(TagLabel.short("#class/bio", within: "#Class") == "#…/bio")
+        #expect(TagLabel.short("#classes/bio", within: "#class") == "#classes/bio")
+        #expect(TagLabel.short("+3 more") == "+3 more")
+        #expect(NoteMarkup.foldedParts(ofTag: "#edu/introductoryseminar00101/survey")
+            == [NSRange(location: 1, length: 3), NSRange(location: 5, length: 24)])
+        #expect(NoteMarkup.foldedParts(ofTag: "#class/bio").isEmpty)
+    }
+
     @Test func longGroupShowsFiveThenMore() {
         let items = TagTree.items(tags, expanded: [])
         #expect(items == [.tag("#school"), .tag("#school/topic")]

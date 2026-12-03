@@ -201,7 +201,7 @@ public struct TagChip: View {
     }
 
     public var body: some View {
-        let content = Text(variant == .suggested ? "+ \(text)" : text)
+        let content = Text(variant == .suggested ? "+ \(text)" : TagLabel.short(text))
             .cnTextStyle(.labelSmall)
             .foregroundStyle(variant == .selected ? CNColor.accentText : CNColor.textSecondary)
             .padding(.horizontal, CNSpace.s3)
@@ -223,14 +223,16 @@ public struct TagChip: View {
 /// Small non-interactive tag label used inside cards.
 public struct MiniTag: View {
     let text: String
+    @Environment(\.tagScope) private var scope
     var fill: Color = CNColor.bgSubtle
     var foreground: Color = CNColor.textSecondary
     public init(_ text: String, fill: Color = CNColor.bgSubtle, foreground: Color = CNColor.textSecondary) {
         self.text = text; self.fill = fill; self.foreground = foreground
     }
     public var body: some View {
-        Text(text).cnTextStyle(.meta).foregroundStyle(foreground)
+        Text(TagLabel.short(text, within: scope)).cnTextStyle(.meta).foregroundStyle(foreground)
             .lineLimit(1).truncationMode(.middle)
+            .accessibilityLabel(text)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(Capsule().fill(fill))
     }

@@ -332,7 +332,7 @@ struct NoteEditor: View {
 
     private var navBar: some View {
         HStack(spacing: CNSpace.s4) {
-            BackLink(title: router.showsGarden ? "Knowledge garden" : router.filter.title) { router.closeNote() }
+            BackLink(title: router.showsGarden ? "Knowledge garden" : router.filter.shortTitle) { router.closeNote() }
             Spacer()
             if let note = store.note(noteID), let sharing = store.sharing(for: note) {
                 Button { manageSharing(note) } label: { AvatarStack(sharing.people.prefix(4).map(\.participant)) }
@@ -550,7 +550,7 @@ struct NoteEditor: View {
     /// (as Markdown, so headings and tables keep their shape) with the caret after it.
     private func pasteIntoTitle(_ value: String) {
         let split = PasteMarkdown.splitTitle(value)
-        var rest = PasteMarkdown.tableize(split.rest)
+        var rest = PasteMarkdown.tableize(PasteMarkdown.normalizeTables(split.rest))
         // The title field only gets plain text; if the clipboard has rich text for the same words, use that.
         if let plain = PasteboardReader.plainString().map(PasteMarkdown.normalizeNewlines),
            PasteMarkdown.normalizeNewlines(value).contains(plain.trimmingCharacters(in: .whitespacesAndNewlines)),

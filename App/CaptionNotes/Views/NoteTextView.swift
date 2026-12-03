@@ -31,6 +31,8 @@ extension NSAttributedString.Key {
     static let cnNoteLink = NSAttributedString.Key("CNNoteLink")
     /// An image line ("![](image-….jpg)"); the value is an `ImageDrawing`.
     static let cnImage = NSAttributedString.Key("CNImage")
+    /// A hidden part of a long tag ("introseminar" in "#edu/introseminar/survey"), drawn as the value ("…").
+    static let cnTagFold = NSAttributedString.Key("CNTagFold")
     /// A table row drawn as a grid; the value is a `TableRowDrawing`.
     static let cnTableRow = NSAttributedString.Key("CNTableRow")
     /// A coded quote's card: the value is its code's color, for the card's outline (and its bar).
@@ -407,6 +409,12 @@ struct NoteStyler {
                                    .underlineStyle: NSUnderlineStyle.single.rawValue,
                                    .underlineColor: PlatformColor(CNColor.accentDefault).withAlphaComponent(0.4),
                                    .cnNoteLink: title], range: link.inner)
+            // Bear's "[[Title|nickname]]" reads as the nickname.
+            if let bar = NoteMarkup.aliasBar(title) {
+                let before = NSRange(location: link.inner.location, length: NSMaxRange(bar))
+                storage.removeAttribute(.underlineStyle, range: before)
+                hide(before)
+            }
             hide(NSRange(location: link.full.location, length: 2))
             hide(NSRange(location: NSMaxRange(link.full) - 2, length: 2))
         }
@@ -427,6 +435,16 @@ struct NoteStyler {
             storage.addAttributes([.cnTagBubble: fill, .foregroundColor: ink,
                                    .font: bodyFont(size, .medium)], range: range)
             if code != nil { storage.addAttribute(.cnCodeChip, value: true, range: range) }
+            // A long tag shows "…" for each part before the last. With the caret in it, the whole tag shows.
+            for part in NoteMarkup.foldedParts(ofTag: ns.substring(with: range)) {
+                let r = NSRange(location: range.location + part.location, length: part.length)
+                hide(r)
+                let dots = NSAttributedString(string: "…", attributes: [.font: font(at: r.location), .foregroundColor: ink])
+                let end = NSRange(location: NSMaxRange(r) - 1, length: 1)
+                let kern = storage.attribute(.kern, at: end.location, effectiveRange: nil) as? CGFloat ?? 0
+                storage.addAttribute(.kern, value: kern + dots.size().width, range: end)
+                storage.addAttribute(.cnTagFold, value: dots, range: r)
+            }
             // A code's chip is wider, so it gets a little more room on each side.
             let pad = Self.chipRoom(code: code != nil) + tracking
             storage.addAttribute(.kern, value: pad, range: NSRange(location: NSMaxRange(range) - 1, length: 1))
@@ -462,13 +480,28 @@ struct NoteStyler {
     /// The text of one cell, with **bold** shown as bold and tags in the accent color.
     private func cellText(_ raw: String, font: PlatformFont) -> NSAttributedString {
         let out = NSMutableAttributedString(string: raw, attributes: [.font: font, .foregroundColor: PlatformColor(CNColor.textPrimary)])
-        for range in NoteMarkup.tagRanges(in: raw) {
+        for range in NoteMarkup.tagRanges(in: raw).reversed() {
             out.addAttribute(.foregroundColor, value: PlatformColor(CNColor.accentText), range: range)
+            out.replaceCharacters(in: range, with: TagLabel.short((raw as NSString).substring(with: range)))
         }
-        for match in Self.boldRegex.matches(in: raw, range: NSRange(location: 0, length: (raw as NSString).length)).reversed() {
+        for match in Self.boldRegex.matches(in: out.string, range: NSRange(location: 0, length: out.length)).reversed() {
             let bold = NSMutableAttributedString(attributedString: out.attributedSubstring(from: match.range(at: 1)))
             bold.addAttribute(.font, value: bodyFont(font.pointSize, .semibold), range: NSRange(location: 0, length: bold.length))
             out.replaceCharacters(in: match.range, with: bold)
+        }
+        for match in Self.italicRegex.matches(in: out.string, range: NSRange(location: 0, length: out.length)).reversed() {
+            let italic = NSMutableAttributedString(attributedString: out.attributedSubstring(from: match.range(at: 1)))
+            let current = italic.attribute(.font, at: 0, effectiveRange: nil) as? PlatformFont ?? font
+            italic.addAttribute(.font, value: NoteFonts.italic(current), range: NSRange(location: 0, length: italic.length))
+            out.replaceCharacters(in: match.range, with: italic)
+        }
+        for link in NoteMarkup.links(in: out.string).reversed() where link.inner.length > 0 {
+            let title = (out.string as NSString).substring(with: link.inner)
+            let shown = NoteMarkup.aliasBar(title).map { (title as NSString).substring(from: NSMaxRange($0)) } ?? title
+            out.replaceCharacters(in: link.full, with: NSAttributedString(string: shown, attributes: [
+                .font: font, .foregroundColor: PlatformColor(CNColor.accentText),
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .underlineColor: PlatformColor(CNColor.accentDefault).withAlphaComponent(0.4), .cnNoteLink: title]))
         }
         return out
     }
@@ -698,6 +731,41 @@ final class NoteLayoutManager: NSLayoutManager {
         }
     }
 
+    /// The note link at a point (text container coordinates) in a drawn table's cells.
+    func tableLink(at point: CGPoint) -> String? {
+        guard let storage = textStorage else { return nil }
+        var found: String?
+        storage.enumerateAttribute(.cnTableRow, in: NSRange(location: 0, length: storage.length)) { value, range, stop in
+            guard let row = value as? TableRowDrawing, range.length > 0,
+                  let box = tableRowBox(row, at: range.location, origin: .zero), box.contains(point) else { return }
+            stop.pointee = true
+            for (cell, column) in zip(row.cells, row.columns) {
+                let text = CGRect(x: box.minX + column.x + TableRowDrawing.padX, y: box.minY + TableRowDrawing.padY,
+                                  width: column.width - TableRowDrawing.padX * 2, height: row.height)
+                guard point.x >= text.minX - 4, point.x <= text.maxX + 4, cell.length > 0 else { continue }
+                // Lay the cell out as it's drawn, to see which letter is under the point.
+                let copy = NSTextStorage(attributedString: cell)
+                let manager = NSLayoutManager()
+                let container = NSTextContainer(size: CGSize(width: max(1, text.width), height: .greatestFiniteMagnitude))
+                container.lineFragmentPadding = 0
+                manager.addTextContainer(container)
+                copy.addLayoutManager(manager)
+                manager.ensureLayout(for: container)
+                let p = CGPoint(x: point.x - text.minX, y: point.y - text.minY)
+                copy.enumerateAttribute(.cnNoteLink, in: NSRange(location: 0, length: copy.length)) { value, linkRange, done in
+                    guard let title = value as? String else { return }
+                    let glyphs = manager.glyphRange(forCharacterRange: linkRange, actualCharacterRange: nil)
+                    manager.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
+                                                    in: container) { rect, _ in
+                        if rect.insetBy(dx: -4, dy: -4).contains(p) { found = title }
+                    }
+                    if found != nil { done.pointee = true }
+                }
+            }
+        }
+        return found
+    }
+
     /// Where a table row is drawn (text container coordinates plus `origin`).
     private func tableRowBox(_ row: TableRowDrawing, at location: Int, origin: CGPoint) -> CGRect? {
         guard let container = textContainers.first else { return nil }
@@ -714,6 +782,15 @@ final class NoteLayoutManager: NSLayoutManager {
         super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
         guard let storage = textStorage else { return }
         let chars = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
+        storage.enumerateAttribute(.cnTagFold, in: chars) { value, range, _ in
+            guard let dots = value as? NSAttributedString, range.location < storage.length else { return }
+            // From the hidden part's own start, even when only some of it is being redrawn.
+            var whole = NSRange()
+            _ = storage.attribute(.cnTagFold, at: range.location, longestEffectiveRange: &whole,
+                                  in: NSRange(location: 0, length: storage.length))
+            guard let box = textRects(forCharacterRange: NSRange(location: whole.location, length: 1)).first else { return }
+            dots.draw(at: CGPoint(x: box.minX + origin.x, y: box.minY + origin.y))
+        }
         storage.enumerateAttribute(.cnTableRow, in: chars) { value, range, _ in
             guard let row = value as? TableRowDrawing, range.length > 0,
                   let box = tableRowBox(row, at: range.location, origin: origin) else { return }
@@ -861,7 +938,7 @@ final class NoteLayoutManager: NSLayoutManager {
                 ctx.setStrokeColor(PlatformColor(CNColor.errorText).withAlphaComponent(0.45).cgColor)
                 ctx.setLineWidth(1)
                 ctx.strokePath()
-                let label = NSAttributedString(string: "Image not found", attributes: [
+                let label = NSAttributedString(string: "Picture isn’t on this device", attributes: [
                     .font: NoteFonts.rounded(14), .foregroundColor: PlatformColor(CNColor.errorText)])
                 let size = label.size()
                 label.draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
@@ -999,6 +1076,7 @@ final class NoteNSTextView: NSTextView {
     func link(at point: NSPoint, key: NSAttributedString.Key = .cnNoteLink) -> String? {
         guard let storage = textStorage, let container = textContainer else { return nil }
         let p = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        if key == .cnNoteLink, let title = noteLayout.tableLink(at: p) { return title }
         var fraction: CGFloat = 0
         let glyph = noteLayout.glyphIndex(for: p, in: container, fractionOfDistanceThroughGlyph: &fraction)
         guard noteLayout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).insetBy(dx: -2, dy: -2).contains(p) else { return nil }
@@ -1416,6 +1494,16 @@ final class NoteTextCoordinator: NSObject {
     init(_ parent: NoteTextView) {
         self.parent = parent
         lastFocusToken = parent.focusToken
+        super.init()
+        NotificationCenter.default.addObserver(self, selector: #selector(fileArrived(_:)), name: .cnFileArrived, object: nil)
+    }
+
+    /// A picture came down from iCloud: make room for it and draw it.
+    @objc private func fileArrived(_ note: Notification) {
+        guard let name = note.object as? String, string.contains(name) else { return }
+        isApplying = true
+        restyle()
+        isApplying = false
     }
 
     // MARK: Platform access
@@ -1984,6 +2072,7 @@ extension NoteTextCoordinator: UIGestureRecognizerDelegate {
     private func link(at point: CGPoint, key: NSAttributedString.Key = .cnNoteLink) -> String? {
         guard let tv = textView, let storage = tv.textStorage as NSTextStorage? else { return nil }
         let p = CGPoint(x: point.x - tv.textContainerInset.left, y: point.y - tv.textContainerInset.top)
+        if key == .cnNoteLink, let title = tv.noteLayout.tableLink(at: p) { return title }
         let container = tv.textContainer
         var fraction: CGFloat = 0
         let glyph = tv.noteLayout.glyphIndex(for: p, in: container, fractionOfDistanceThroughGlyph: &fraction)

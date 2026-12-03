@@ -29,6 +29,7 @@ struct LivePDFPane: View {
     /// Bump with a page to jump there.
     let goTo: (page: Int, token: Int)?
     let onPage: (Int) -> Void
+    @Environment(NoteStore.self) private var store
     @State private var page = 0
     @State private var count = 0
 
@@ -45,10 +46,17 @@ struct LivePDFPane: View {
             .padding(.horizontal, CNSpace.s4)
             .frame(minHeight: 40)
             Rectangle().fill(CNColor.borderDefault).frame(height: 1)
-            PDFKitPage(url: pdf.url, goTo: goTo) { index, total in
-                page = index
-                count = total
-                onPage(index)
+            if let cloud = store.cloud, cloud.isOn, !CloudFiles.isHere(pdf.url.lastPathComponent) {
+                CloudFileStatus(files: cloud.files, name: pdf.url.lastPathComponent, kind: "PDF").padding(CNSpace.s4)
+                    .id(cloud.files.arrivals)
+                    .task(id: pdf.url) { await cloud.files.download(pdf.url.lastPathComponent) }
+                Spacer()
+            } else {
+                PDFKitPage(url: pdf.url, goTo: goTo) { index, total in
+                    page = index
+                    count = total
+                    onPage(index)
+                }
             }
         }
         .background(CNColor.bgSunken)

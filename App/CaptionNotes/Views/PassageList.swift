@@ -16,6 +16,7 @@ struct TaggedPartsButton: View {
         Button { isOn.toggle() } label: {
             Label("Tagged parts", systemImage: "text.quote")
                 .cnTextStyle(.labelSmall)
+                .lineLimit(1).fixedSize()
                 .foregroundStyle(isOn ? CNColor.accentText : CNColor.textSecondary)
                 .padding(.horizontal, CNSpace.s3).frame(minHeight: 32)
                 .background(RoundedRectangle(cornerRadius: CNRadius.sm, style: .continuous)
@@ -79,10 +80,8 @@ private struct TaggedPartRow: View {
     }
 
     private var openButton: some View {
-        Button {
-            if passage.scope == .note { router.open(note.id, store: store) }
-            else { router.open(note.id, store: store, revealing: passage.range) }
-        } label: {
+        // Not a Button: links inside a button's text can't be clicked.
+        Group {
             VStack(alignment: .leading, spacing: CNSpace.s2) {
                 Text(card)
                     .cnTextStyle(.body)
@@ -117,16 +116,22 @@ private struct TaggedPartRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .onTapGesture { open() }
+        .opensNoteLinks(from: note.id)
+        .pointingHand()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open() }
         .accessibilityHint(passage.scope == .note ? "Opens \(note.displayTitle)" : "Opens \(note.displayTitle) at this part")
     }
 
-    /// The part's words, with its bold and italics; a heading reads bold.
+    private func open() {
+        if passage.scope == .note { router.open(note.id, store: store) }
+        else { router.open(note.id, store: store, revealing: passage.range) }
+    }
+
+    /// The part's words, with its bold and italics; a heading reads bold. Note links read as their titles.
     private var card: AttributedString {
-        guard passage.scope != .note else { return AttributedString(text) }
-        let md = passage.cardMarkdown
-        return (try? AttributedString(markdown: md, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(md)
+        passage.scope == .note ? LinkedText.attributed(text) : LinkedText.attributed(passage.cardMarkdown, markdown: true)
     }
 
     private var text: String {

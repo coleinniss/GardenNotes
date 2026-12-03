@@ -89,6 +89,7 @@ struct RootView: View {
             Text("Your notes file is still on this device and Garden won’t change it. For now, new notes are saved in a separate recovery file.")
         }
         .sheet(item: $router.managingSharing) { ManageSharingView(space: $0.space, noteID: $0.noteID) }
+        .noteImporter(isPresented: $router.showsNoteImport, store: store, router: router)
         .sheet(isPresented: $router.showsStartSession) { StartSessionView() }
         #if os(macOS)
         .sheet(isPresented: $router.showsZoteroImport) { ZoteroImportView() }
@@ -114,6 +115,17 @@ struct RootView: View {
             }
             #endif
             router.launch(store: store)
+            #if DEBUG
+            // `-CNImport <path>` imports a file or folder on launch.
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-CNImport"), i + 1 < args.count {
+                router.importNotes(from: [URL(fileURLWithPath: args[i + 1])], store: store)
+                // `-CNImportOpen <title>` then opens one of the imported notes.
+                if let j = args.firstIndex(of: "-CNImportOpen"), j + 1 < args.count {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { router.openLink(title: args[j + 1], from: nil, in: store) }
+                }
+            }
+            #endif
             showsLoadProblem = store.couldNotReadLibrary
             // After the split view has restored its own state, or it undoes this.
             DispatchQueue.main.async { readerChanged(router.readingPDF != nil || router.liveSessionID != nil || router.reviewingSessionID != nil) }

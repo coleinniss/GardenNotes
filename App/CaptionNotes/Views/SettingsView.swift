@@ -27,6 +27,8 @@ struct SettingsView: View {
                 .tabItem { Label("Microphone", systemImage: "mic") }
             CaptionSettings()
                 .tabItem { Label("Captions", systemImage: "captions.bubble") }
+            CloudSettings()
+                .tabItem { Label("iCloud", systemImage: "icloud") }
             RemindersSettings()
                 .tabItem { Label("Reminders", systemImage: "checklist") }
         }
@@ -45,6 +47,9 @@ struct SettingsView: View {
                 }
                 NavigationLink { CaptionSettings().navigationTitle("Captions") } label: {
                     Label("Captions", systemImage: "captions.bubble")
+                }
+                NavigationLink { CloudSettings().navigationTitle("iCloud") } label: {
+                    Label("iCloud", systemImage: "icloud")
                 }
                 NavigationLink { RemindersSettings().navigationTitle("Reminders") } label: {
                     Label("Reminders", systemImage: "checklist")
@@ -169,6 +174,59 @@ struct CaptionSettings: View {
         .onChange(of: names) { _, text in
             NameAlerts.names = NameAlerts.parse(text)
             if enabled, !NameAlerts.names.isEmpty { NameAlerts.requestPermission() }
+        }
+    }
+}
+
+/// Settings › iCloud: the same notes on your devices.
+struct CloudSettings: View {
+    @Environment(NoteStore.self) private var store
+    @AppStorage(RemindersSync.enabledKey) private var reminders = false
+    @State private var changing = false
+
+    var body: some View {
+        Form {
+            if let cloud = store.cloud {
+                Section {
+                    Toggle(isOn: Binding(get: { cloud.isOn }, set: { on in
+                        changing = true
+                        Task { await cloud.setOn(on); changing = false }
+                    })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sync with iCloud")
+                            Text("The same notes on your Mac and iPad.")
+                                .font(.system(size: 12)).foregroundStyle(CNColor.textSecondary)
+                        }
+                    }
+                    .disabled(changing)
+                    LabeledContent("Status", value: status(cloud.status))
+                    if cloud.files.uploadsLeft > 0 { LabeledContent("Files left to send", value: "\(cloud.files.uploadsLeft)") }
+                    if cloud.isOn, let problem = cloud.files.problem { LabeledContent("Files", value: problem) }
+                    if cloud.isOn { Button("Sync Now") { cloud.syncNow() } }
+                } footer: {
+                    Text("Notes are kept in your private iCloud storage. Pictures come down by themselves; PDFs and recordings download when you open them. If a note was changed on both devices, Garden keeps both versions. Turning this off keeps every note on this device.")
+                }
+                if reminders {
+                    Section {
+                        Label("Reminders sync is on here. Turn it on for only one of your devices, or you’ll get every reminder twice.",
+                              systemImage: "exclamationmark.triangle")
+                            .font(.system(size: 12)).foregroundStyle(CNColor.textSecondary)
+                    }
+                }
+            } else {
+                Text("iCloud sync isn’t available for this library.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func status(_ status: CloudSync.Status) -> String {
+        switch status {
+        case .off: "Off"
+        case .noAccount: "Sign in to iCloud in your device’s settings first."
+        case .syncing: "Syncing…"
+        case .synced(let date): "Up to date \(date.formatted(date: .omitted, time: .shortened))"
+        case .failed(let message): message
         }
     }
 }

@@ -23,8 +23,25 @@ final class NoteStore {
     /// Two-way sync with Apple Reminders when it's turned on in Settings (real library only).
     @ObservationIgnored private(set) lazy var reminders: RemindersSync? = fileURL == NoteStore.defaultURL ? RemindersSync(store: self) : nil
 
+    /// Your notes on your other devices, through iCloud, when it's turned on in Settings (real library only).
+    @ObservationIgnored private(set) lazy var cloud: CloudSync? = {
+        guard let fileURL, !couldNotReadLibrary else { return nil }
+        if fileURL == NoteStore.defaultURL { return CloudSync(store: self, libraryURL: fileURL) }
+        #if DEBUG
+        if isSyncTest { return CloudSync(store: self, libraryURL: fileURL, isTest: true) }
+        #endif
+        return nil
+    }()
+    #if DEBUG
+    /// Known before the library loads: clearing old Trash then already asks for `cloud`.
+    @ObservationIgnored private let isSyncTest: Bool
+    #endif
+
     /// - Parameter fileURL: where to persist. `nil` keeps everything in memory (previews, tests).
-    init(fileURL: URL? = NoteStore.defaultURL, seed: [Note] = SampleData.notes()) {
+    init(fileURL: URL? = NoteStore.defaultURL, seed: [Note] = SampleData.notes(), isSyncTest: Bool = false) {
+        #if DEBUG
+        self.isSyncTest = isSyncTest
+        #endif
         self.fileURL = fileURL
         notes = seed
         spaceSharing = SampleData.sharing.filter { name, _ in seed.contains { $0.space == name } }
@@ -46,8 +63,10 @@ final class NoteStore {
         spaceSharing = saved?.spaceSharing ?? [:]
         guard !couldNotReadLibrary else { return }
         // A new note that was never written in (app quit or killed while it was open) isn't kept.
+        let loaded = Set(notes.map(\.id))
         notes.removeAll(where: \.isEmpty)
         purgeOldTrash()
+        CloudSync.remember(deleted: loaded.subtracting(notes.map(\.id)), libraryURL: mainURL)
         // Libraries saved before PDFs existed: give the sample PDF note its file (once, so removing it sticks).
         let backfillKey = "CNSamplePDFBackfilled"
         if !UserDefaults.standard.bool(forKey: backfillKey) {
@@ -90,7 +109,18 @@ final class NoteStore {
         if arguments.contains("-CNEmptyLibrary") {
             return NoteStore(fileURL: url(named: "CaptionNotes-Empty.json"), seed: [])
         }
-        return NoteStore()
+        #if DEBUG
+        // `-CNSyncTest <path>` syncs the made-up library at that path in a test area of iCloud.
+        if let i = arguments.firstIndex(of: "-CNSyncTest"), i + 1 < arguments.count {
+            // A bare name is a file beside the real library (iPad).
+            let path = arguments[i + 1]
+            let store = NoteStore(fileURL: path.contains("/") ? URL(fileURLWithPath: path) : url(named: path), seed: [], isSyncTest: true)
+            return store
+        }
+        // `-CNSampleNotes` fills a new library with the example notes.
+        if arguments.contains("-CNSampleNotes") { return NoteStore() }
+        #endif
+        return NoteStore(seed: WelcomeNote.notes())
     }
 
     nonisolated static var defaultURL: URL? { url(named: "CaptionNotes.json") }
@@ -247,6 +277,7 @@ final class NoteStore {
     func emptyTrash() -> [Note] {
         let removed = notes.filter { $0.trashed != nil }
         notes.removeAll { $0.trashed != nil }
+        for note in removed { cloud?.noteDeleted(note.id) }
         scheduleSave()
         return removed
     }
@@ -264,12 +295,14 @@ final class NoteStore {
     func delete(_ id: Note.ID) -> Note? {
         guard let i = notes.firstIndex(where: { $0.id == id }) else { return nil }
         let removed = notes.remove(at: i)
+        cloud?.noteDeleted(id)
         scheduleSave()
         return removed
     }
 
     func restore(_ note: Note) {
         guard self.note(note.id) == nil else { return }
+        cloud?.noteRestored(note.id)
         notes.append(note)
         scheduleSave()
     }
@@ -279,12 +312,38 @@ final class NoteStore {
         if let note = note(id), note.isEmpty { delete(id) }
     }
 
+    // MARK: From iCloud
+
+    /// A note as it is on another device (added, or in place of the one here).
+    func applySynced(_ note: Note) {
+        if let i = notes.firstIndex(where: { $0.id == note.id }) {
+            guard notes[i] != note else { return }
+            notes[i] = note
+        } else {
+            notes.append(note)
+        }
+        scheduleSave()
+    }
+
+    /// Deleted on another device.
+    func removeSynced(_ id: Note.ID) {
+        notes.removeAll { $0.id == id }
+        scheduleSave()
+    }
+
+    func applySynced(colors: [String: TagColor]) {
+        guard colors != tagColors else { return }
+        tagColors = colors
+        scheduleSave()
+    }
+
     // MARK: Persistence
 
     private var snapshot: SavedLibrary { SavedLibrary(notes: notes, tagColors: tagColors, spaceSharing: spaceSharing) }
 
     private func scheduleSave() {
         widgets?.libraryChanged()
+        cloud?.libraryChanged()
         if RemindersSync.isEnabled { reminders?.schedule() }
         guard let fileURL else { return }
         saveTask?.cancel()

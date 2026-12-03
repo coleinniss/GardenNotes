@@ -7,6 +7,41 @@ import SwiftUI
 import UniformTypeIdentifiers
 import CaptionNotesUI
 
+/// A file that's in iCloud but not on this device: how it's coming along, or a way to get it.
+struct CloudFileStatus: View {
+    let files: CloudFiles
+    let name: String
+    let kind: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CNSpace.s2) {
+            switch files.phases[name] {
+            case .downloading(let done):
+                Text("Getting the \(kind) from iCloud…").cnTextStyle(.labelSmall).foregroundStyle(CNColor.textPrimary)
+                ProgressView(value: min(1, max(0, done)))
+            case .failed(let message):
+                Text("The \(kind) isn’t on this device yet").cnTextStyle(.labelSmall).foregroundStyle(CNColor.textPrimary)
+                Text(message).cnTextStyle(.footnote).foregroundStyle(CNColor.textSecondary)
+                button("Try Again")
+            case nil:
+                Text("The \(kind) is in iCloud").cnTextStyle(.labelSmall).foregroundStyle(CNColor.textPrimary)
+                button("Download")
+            }
+        }
+        .padding(CNSpace.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: CNRadius.lg).fill(CNColor.bgSurface))
+        .overlay(RoundedRectangle(cornerRadius: CNRadius.lg).strokeBorder(CNColor.borderDefault))
+    }
+
+    private func button(_ title: String) -> some View {
+        Button { Task { await files.download(name) } } label: {
+            Label(title, systemImage: "icloud.and.arrow.down").cnTextStyle(.labelSmall).frame(minHeight: CNSpace.minTarget)
+        }
+        .buttonStyle(.plain).foregroundStyle(CNColor.accentText)
+    }
+}
+
 struct AttachmentView: View {
     let attachment: Attachment
     let noteID: Note.ID
@@ -25,7 +60,7 @@ struct AttachmentView: View {
                 .accessibilityHint("Opens in the reader")
             if showsChoice { choice.transition(.opacity.combined(with: .move(edge: .top))) }
         }
-        .task(id: attachment.fileName) { thumbnail = await ThumbnailCache.shared.image(for: attachment) }
+        .task(id: "\(attachment.fileName) \(thumbnail == nil ? store.cloud?.files.arrivals ?? 0 : 0)") { thumbnail = await ThumbnailCache.shared.image(for: attachment) }
     }
 
     @ViewBuilder private var content: some View {

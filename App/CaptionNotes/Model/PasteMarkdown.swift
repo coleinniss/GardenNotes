@@ -77,6 +77,62 @@ enum PasteMarkdown {
         return cells
     }
 
+    // MARK: Markdown tables from other apps
+
+    private static let anySeparator = try! NSRegularExpression(pattern: #"^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$"#)
+
+    /// Cells of a Markdown row from any app: outer bars are optional, "\\|" is a bar inside a cell.
+    private static func markdownCells(_ line: String) -> [String] {
+        var t = line.replacingOccurrences(of: "\\|", with: "∣").trimmingCharacters(in: .whitespaces)
+        // A link's "|nickname" isn't a new cell.
+        t = t.replacing(/\[\[[^\[\]]*\]\]/) { $0.output.replacingOccurrences(of: "|", with: "∣") }
+        if t.hasPrefix("|") { t.removeFirst() }
+        if t.hasSuffix("|") { t.removeLast() }
+        return t.components(separatedBy: "|").map {
+            $0.replacingOccurrences(of: #"\s*<br\s*/?>\s*"#, with: " ", options: [.regularExpression, .caseInsensitive])
+                .trimmingCharacters(in: .whitespaces)
+        }
+    }
+
+    /// Markdown tables as other apps (Bear…) write them → the note's own form. Code blocks are left alone.
+    static func normalizeTables(_ text: String) -> String {
+        let lines = normalizeNewlines(text).components(separatedBy: "\n")
+        var out: [String] = []
+        var i = 0
+        var fenced = false
+        while i < lines.count {
+            let line = lines[i]
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("```") { fenced.toggle() }
+            if !fenced, line.contains("|"), i + 1 < lines.count, isTableDivider(lines[i + 1]),
+               markdownCells(line).count == markdownCells(lines[i + 1]).count {
+                var rows = [markdownCells(line)]
+                i += 2
+                while i < lines.count, lines[i].contains("|") {
+                    rows.append(markdownCells(lines[i]))
+                    i += 1
+                }
+                out += table(rows)
+            } else {
+                out.append(line)
+                i += 1
+            }
+        }
+        return out.joined(separator: "\n")
+    }
+
+    private static func isTableDivider(_ line: String) -> Bool {
+        line.contains("|") && anySeparator.firstMatch(in: line, range: NSRange(location: 0, length: (line as NSString).length)) != nil
+    }
+
+    /// The clipboard's plain text already has a Markdown table.
+    static func hasMarkdownTable(_ text: String) -> Bool {
+        let lines = normalizeNewlines(text).components(separatedBy: "\n")
+        return lines.indices.dropFirst().contains { i in
+            isTableDivider(lines[i]) && lines[i - 1].contains("|")
+                && markdownCells(lines[i - 1]).count == markdownCells(lines[i]).count
+        }
+    }
+
     static func containsTable(_ text: String) -> Bool {
         text.components(separatedBy: "\n").contains { NoteTable.isSeparator($0) }
     }
@@ -228,7 +284,7 @@ enum PasteMarkdown {
         for line in out where !(line.isEmpty && (lines.last?.isEmpty ?? true)) { lines.append(line) }
         while lines.last?.isEmpty == true { lines.removeLast() }
         while lines.first?.isEmpty == true { lines.removeFirst() }
-        return tableize(lines.joined(separator: "\n"))
+        return tableize(normalizeTables(lines.joined(separator: "\n")))
     }
 
     private static func dominantSize(_ attr: NSAttributedString, _ range: NSRange) -> CGFloat {
@@ -355,9 +411,12 @@ enum PasteboardReader {
     static func markdown() -> String? {
         let plain = plainString().map(PasteMarkdown.normalizeNewlines)
         if ownChangeCount == changeCount { return nil }
-        let fromPlain = plain.map(PasteMarkdown.tableize)
+        let fromPlain = plain.map { PasteMarkdown.tableize(PasteMarkdown.normalizeTables($0)) }
         var result: String?
-        if let rich = richText() {
+        if let plain, PasteMarkdown.hasMarkdownTable(plain) {
+            // Already Markdown (Bear): more exact than its rich-text copy.
+            result = fromPlain
+        } else if let rich = richText() {
             let converted = PasteMarkdown.markdown(from: rich)
             // Some rich text loses its tables on the way in; the plain text's tab-separated rows still have them.
             if !PasteMarkdown.containsTable(converted), let fromPlain, PasteMarkdown.containsTable(fromPlain) {
@@ -374,7 +433,7 @@ enum PasteboardReader {
 // MARK: - Tables in the note text
 
 enum NoteTable {
-    private static let separatorRegex = try! NSRegularExpression(pattern: #"^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$"#)
+    private static let separatorRegex = try! NSRegularExpression(pattern: #"^\s*\|?\s*(:?-{2,}:?|:-:?|-:)\s*(\|\s*(:?-{2,}:?|:-:?|-:|-)\s*)*\|?\s*$"#)
 
     /// "| --- | --- |"
     static func isSeparator(_ line: String) -> Bool {

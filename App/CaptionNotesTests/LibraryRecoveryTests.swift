@@ -53,4 +53,12 @@ import Foundation
         #expect(store.note(id)?.space == "Lab")
         #expect(store.note(id)?.body == "typed after")
     }
+
+    @Test func aNewLibraryHasOnlyTheWelcomeNote() {
+        let notes = WelcomeNote.notes()
+        #expect(notes.map(\.title) == ["Welcome to Garden"])
+        #expect(notes[0].tags.isEmpty)
+        #expect(NoteMarkup.links(in: notes[0].body).isEmpty)
+        #expect(WelcomeNote.notes()[0].id == notes[0].id)
+    }
 }

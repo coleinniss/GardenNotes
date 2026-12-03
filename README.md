@@ -2,9 +2,19 @@
 
 Garden is a notes app for **iPad and Mac**. It brings live captions, notes, PDFs and tags together in one place. The look is slow and quiet, themed on wind, gardens and plants.
 
-It's built with SwiftUI and has no third-party code packages. Notes are kept on your device; there is no account and no iCloud sync yet.
+It's built with SwiftUI and has no third-party code packages. Notes are kept on your device. You can turn on iCloud sync to have the same notes on your Mac and iPad.
 
 > **Status:** early version (0.1), in active development. The code still uses the app's first name, *CaptionNotes*, in folder, target and bundle names.
+
+## What's new
+
+### December 2026
+- **iCloud sync (new, off by default):** notes, tags, tag colors, highlights, pictures, PDFs and recordings. Turn it on in **Settings › iCloud**.
+- **Import:** bring in Markdown, text files, folders and Bear exports, with their tables and links.
+- **Tables and links** from Bear now work on both iPad and Mac.
+- **Shorter tags:** long tags show as `#…/…/survey`, so they fit.
+- **Cleaner links:** `[[Note title]]` shows as a link in tagged parts and annotations.
+- **New libraries** start with one welcome note instead of sample notes.
 
 ## Features
 
@@ -35,6 +45,12 @@ It's built with SwiftUI and has no third-party code packages. Notes are kept on 
 - The reader has highlight, underline, sticky note, text, area, drawing and eraser tools, plus search.
 - Coded highlights appear beside the PDF as quotes that cite the page. The original PDF is never changed.
 
+### iCloud sync
+- Uses your own private iCloud storage. Each person's notes stay separate.
+- If a note's text changed on both devices, Garden keeps both versions. Highlights from both are combined.
+- Pictures download by themselves. PDFs and recordings download when you open them, and highlights can be read before that.
+- Turning sync off never deletes notes or files from your device.
+
 ### Connections
 - **Apple Reminders:** optional two-way sync for checklists.
 - **Zotero (Mac):** import papers, citations and annotations from the Zotero app on the same Mac. Nothing is sent back to Zotero.
@@ -54,16 +70,20 @@ flowchart LR
     Widgets[Widgets] <--> Store
     Store <--> Files[(JSON file and attachments)]
     Store --> Garden[Tags and knowledge garden]
+    Store <--> Cloud[Private iCloud, if turned on]
+    Files <--> Cloud
 ```
 
 - **Notes are text.** Formatting, tags, links and checkboxes are stored as Markdown-style text. The editor draws them as bubbles, checkboxes and tables.
 - **`NoteStore` holds the library.** Screens read and change notes through it. It saves a JSON file in Application Support, with PDFs, images and audio in an `Attachments` folder beside it.
 - **A damaged library is never overwritten.** If the file can't be read, Garden leaves it alone and saves to a recovery file.
+- **`CloudSync` syncs notes and `CloudFiles` syncs their files.** `SyncMerge` combines changes made on two devices.
 - **`Router` handles navigation:** which note, PDF, session or page is open.
 - **`CaptionEngine` makes captions** with Apple's Speech framework (`SFSpeechRecognizer`). A pause of 1.4 seconds ends a line.
 - **Garden works out tagged parts from the text.** `Passage` finds them, and `Garden` arranges them into beds and plants.
 
 ### Privacy
+- iCloud sync is off until you turn it on. Notes then go to your private iCloud storage and nowhere else.
 - Garden has no server of its own and no tracking.
 - Speech is recognized on the device when possible. If that isn't available or keeps failing, **audio may be sent to Apple's speech service**.
 - Zotero import only talks to the Zotero app on the same Mac.
@@ -103,6 +123,8 @@ flowchart LR
 | Codes and quotes | `Model/Codebook.swift`, `Model/LiveQuote.swift` |
 | Tags and the garden | `Model/Passage.swift`, `Model/Garden.swift` |
 | The PDF reader | `Views/PDFReaderView.swift`, `Views/Reader/` |
+| iCloud sync | `Model/CloudSync.swift`, `Model/CloudFiles.swift`, `Model/SyncMerge.swift` |
+| Importing notes | `Model/NoteImport.swift`, `Views/NoteImportView.swift` |
 | Reminders, Zotero, widgets | `Model/RemindersSync.swift`, `Model/Zotero.swift`, `Model/WidgetSync.swift` |
 
 Paths in this table are inside `App/CaptionNotes/`.
@@ -112,7 +134,7 @@ Paths in this table are inside `App/CaptionNotes/`.
 **You need** iPadOS 18 or macOS 15 (or later) to run the app, and a recent version of Xcode to build it. It was last built with Xcode 27.2.
 
 1. Open `App/CaptionNotes.xcodeproj`. Close any other Xcode window that has this folder open.
-2. Choose the **Garden** scheme, or **Garden (Empty)** to start without sample notes.
+2. Choose the **Garden** scheme, or **Garden (Empty)** to start with no notes. Add the launch argument `-CNSampleNotes` for sample notes in a new library.
 3. Choose an iPad simulator or **My Mac**, then press ⌘R. For a Mac or a real iPad, first set your own team under **Signing & Capabilities**. You may also need your own bundle IDs.
 
 Live captions need microphone and speech recognition permission. The simulator can play scripted captions; see [MockData/README.md](MockData/README.md).
@@ -123,7 +145,11 @@ Live captions need microphone and speech recognition permission. The simulator c
 - **Component gallery:** open `Example/CaptionNotesGallery.xcodeproj`.
 
 ## Known limits
-- No iCloud sync or live co-editing.
+- iCloud sync is new and needs more testing. Changes can take about 30 seconds to appear.
+- Deleting a note doesn't remove its PDFs, pictures or recordings from iCloud yet.
+- Turn on Reminders sync on only one device, or reminders may be doubled.
+- No live co-editing.
+- To use sync with your own build, you need a paid Apple Developer account and your own iCloud container.
 - To build the widgets with your own account, you need your own app IDs and App Group.
 - Captions don't label who is speaking, and some words may be lost between lines.
 - Name alerts, "What did I miss?" and reading a PDF beside captions are in the code but turned off in live sessions.

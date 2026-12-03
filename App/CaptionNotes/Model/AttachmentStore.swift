@@ -21,10 +21,26 @@ enum AttachmentStore {
     static var directory: URL? {
         guard let base = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                       appropriateFor: nil, create: true) else { return nil }
+        #if DEBUG
+        if let testDirectory {
+            try? FileManager.default.createDirectory(at: testDirectory, withIntermediateDirectories: true)
+            return testDirectory
+        }
+        #endif
         let dir = base.appendingPathComponent("Attachments", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
+
+    #if DEBUG
+    /// `-CNSyncTest`: made-up files stay out of the real Attachments folder.
+    static let testDirectory: URL? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-CNSyncTest"), i + 1 < args.count else { return nil }
+        let url = args[i + 1].contains("/") ? URL(fileURLWithPath: args[i + 1]) : NoteStore.url(named: args[i + 1])
+        return url?.deletingPathExtension().appendingPathExtension("files")
+    }()
+    #endif
 
     /// Copy a PDF into the attachments folder. Call while the source URL is readable
     /// (inside a drop callback or a security-scoped access).
@@ -117,7 +133,7 @@ final class ThumbnailCache {
             return Image(uiImage: thumb)
             #endif
         }.value
-        images[attachment.fileName] = rendered
+        if let rendered { images[attachment.fileName] = rendered } // not here yet: tried again
         return rendered
     }
 }

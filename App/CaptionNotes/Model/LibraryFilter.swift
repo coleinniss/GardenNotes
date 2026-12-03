@@ -3,6 +3,7 @@
 //  Today, All notes, Untagged, To-dos, Live sessions, PDFs, Annotations, then shared spaces and the tag tree.
 
 import Foundation
+import CaptionNotesUI
 
 enum LibraryFilter: Hashable, Codable, Sendable {
     case today, all, untagged, todos, liveSessions, pdfs, annotations
@@ -26,6 +27,9 @@ enum LibraryFilter: Hashable, Codable, Sendable {
         case .trash: "Trash"
         }
     }
+
+    /// The title with a long tag shortened (back links).
+    var shortTitle: String { if case .tag(let tag) = self { TagLabel.short(tag) } else { title } }
 
     /// SF Symbols mapping (the Figma wireframes use a placeholder glyph for every row).
     var symbol: String {

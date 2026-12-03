@@ -66,6 +66,27 @@ struct PasteMarkdownTests {
         #expect(PasteMarkdown.splitTitle("# # BIO101 Lab\nBody").title == "BIO101 Lab")
     }
 
+    @Test(arguments: ["|a|b|\n|:-:|-|\n|1|2|", "a | b\n--- | ---\n1 | 2", "| a | b |\r\n| - | - |\r\n| 1 | 2 |"])
+    func otherAppsTablesBecomeNoteTables(source: String) {
+        #expect(PasteMarkdown.hasMarkdownTable(source))
+        #expect(PasteMarkdown.normalizeTables(source) == "| a | b |\n| --- | --- |\n| 1 | 2 |")
+    }
+
+    @Test func escapedBarsAndLineBreaksStayInTheirCell() {
+        let out = PasteMarkdown.normalizeTables(#"""
+        | a | b |
+        | --- | --- |
+        | x \| y | one<br>two |
+        """#)
+        #expect(out.hasSuffix("| x ∣ y | one two |"))
+    }
+
+    @Test func barsInPlainTextAndCodeAreNotTables() {
+        for text in ["this | that\nplain", "Title\n---\nbody", "```\na | b\n- | -\n```"] {
+            #expect(PasteMarkdown.normalizeTables(text) == text)
+        }
+    }
+
     @Test func rowCellsAreTrimmed() {
         #expect(NoteTable.cells(in: "| a | b c |") == ["a", "b c"])
     }

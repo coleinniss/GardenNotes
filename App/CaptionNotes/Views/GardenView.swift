@@ -17,7 +17,7 @@ struct GardenView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CNSpace.s4) {
                 // Back to where you came from (the tag page, or the list you were in).
-                BackLink(title: router.filter == .today ? "Today" : router.filter.title) { router.showsGarden = false }
+                BackLink(title: router.filter == .today ? "Today" : router.filter.shortTitle) { router.showsGarden = false }
                     .padding(.bottom, -CNSpace.s3)
                 VStack(alignment: .leading, spacing: CNSpace.s1) {
                     HStack(alignment: .center) {

@@ -33,13 +33,14 @@ struct CaptionNotesApp: App {
                     if phase != .active { store.saveNow() }
                     // To-dos checked in a widget while the app was in the background.
                     if phase == .active { store.widgets?.applyWidgetActions() }
+                    if phase == .active { store.cloud?.syncNow() }
                     if phase == .active { store.reminders?.schedule(after: .milliseconds(300)) }
                     #if os(macOS)
                     // New Zotero annotations come in whenever you come back to the app (silently; skipped if Zotero is closed).
                     if phase == .active, !ZoteroSync.importedKeys(in: store).isEmpty { router.syncZotero(store: store, quiet: true) }
                     #endif
                 }
-                .onAppear { store.widgets?.start() }
+                .onAppear { store.widgets?.start(); store.cloud?.start() }
                 .onOpenURL { router.handle(url: $0, store: store) }
                 #if os(macOS)
                 // Quitting doesn't always change the scene phase first.

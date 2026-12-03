@@ -16,10 +16,20 @@ struct PDFReaderView: View {
     var body: some View {
         Group {
             if let model {
-                ReaderScreen(model: model)
+                ReaderScreen(model: model).id(ObjectIdentifier(model))
             } else {
                 Color.clear
             }
+        }
+        // The PDF came down from iCloud while its page was open.
+        .onChange(of: store.cloud?.files.arrivals) {
+            guard let name = model?.attachment?.fileName, model?.document == nil, CloudFiles.isHere(name) else { return }
+            model = ReaderModel(noteID: noteID, attachmentID: attachmentID, store: store, router: router)
+        }
+        .task {
+            guard let cloud = store.cloud, cloud.isOn,
+                  let name = store.note(noteID)?.attachments.first(where: { $0.id == attachmentID })?.fileName else { return }
+            await cloud.files.download(name)
         }
         .onAppear {
             if model == nil { model = ReaderModel(noteID: noteID, attachmentID: attachmentID, store: store, router: router) }
@@ -35,6 +45,7 @@ struct PDFReaderView: View {
 private struct ReaderScreen: View {
     @Bindable var model: ReaderModel
     @Environment(Router.self) private var router
+    @Environment(NoteStore.self) private var store
     @State private var width: CGFloat = 1200
     /// The notes' share of the window, dragged with the line beside them (as in a live session).
     @AppStorage("readerNotesFraction") private var notesFraction = 0.3
@@ -173,10 +184,14 @@ private struct ReaderScreen: View {
 
     private var missing: some View {
             VStack {
+                if let cloud = store.cloud, cloud.isOn, let name = model.attachment?.fileName {
+                    CloudFileStatus(files: cloud.files, name: name, kind: "PDF").frame(maxWidth: 480).padding(Layout.gutter)
+                } else {
                 Banner(.error, title: "This PDF is missing",
                        message: "The file was removed from this device. Add it to the note again to read it.")
                     .frame(maxWidth: 480)
                     .padding(Layout.gutter)
+                }
                 Spacer()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

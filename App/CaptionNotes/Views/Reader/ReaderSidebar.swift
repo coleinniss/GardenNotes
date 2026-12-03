@@ -235,7 +235,7 @@ struct AnnotationItem: View {
             } else {
                 HStack(alignment: .top, spacing: CNSpace.s2) {
                     RoundedRectangle(cornerRadius: 2).fill(barColor).frame(width: 3)
-                    Text(annotation.displayText).cnTextStyle(.footnote).foregroundStyle(CNColor.textPrimary)
+                    Text(LinkedText.attributed(annotation.displayText)).cnTextStyle(.footnote).foregroundStyle(CNColor.textPrimary)
                         .lineLimit(isEditing ? nil : 6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -244,7 +244,7 @@ struct AnnotationItem: View {
             if isEditing, annotation.kind != .note, annotation.kind != .text {
                 editor("Add a comment", text: annotation.comment) { value in model.update(annotation.id) { $0.comment = value } }
             } else if annotation.showsSeparateComment {
-                Text(annotation.comment).cnTextStyle(.footnote).foregroundStyle(CNColor.textSecondary)
+                Text(LinkedText.attributed(annotation.comment)).cnTextStyle(.footnote).foregroundStyle(CNColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             tags
@@ -258,9 +258,10 @@ struct AnnotationItem: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { model.edit(annotation.id) }
         .onTapGesture { if !isEditing { model.focus(annotation.id) } }
+        .opensNoteLinks()
         .contextMenu { menu }
         .modifier(DraggableQuote(text: model.attachment.map { "\n" + annotation.quoteMarkdown(in: $0) + "\n" }, enabled: !isEditing,
-                                 preview: annotation.displayText, color: barColor))
+                                 preview: NoteMarkup.plainLinks(annotation.displayText), color: barColor))
         .accessibilityElement(children: isEditing ? .contain : .combine)
         .accessibilityLabel(accessibilityText)
         .accessibilityAction(named: "Edit") { model.edit(annotation.id) }
@@ -408,8 +409,8 @@ struct AnnotationItem: View {
     }
 
     private var accessibilityText: String {
-        var parts = ["\(annotation.color.name) \(annotation.kind.title.lowercased()), page \(annotation.page + 1)", annotation.displayText]
-        if annotation.showsSeparateComment { parts.append("Comment: \(annotation.comment)") }
+        var parts = ["\(annotation.color.name) \(annotation.kind.title.lowercased()), page \(annotation.page + 1)", NoteMarkup.plainLinks(annotation.displayText)]
+        if annotation.showsSeparateComment { parts.append("Comment: \(NoteMarkup.plainLinks(annotation.comment))") }
         if !annotation.tags.isEmpty { parts.append("Tags: \(annotation.tags.joined(separator: ", "))") }
         return parts.joined(separator: ". ")
     }
@@ -453,7 +454,7 @@ struct ColoredTagChip: View {
         let color = store.color(for: tag)?.color
         HStack(spacing: 4) {
             if let color { Circle().fill(color).frame(width: 6, height: 6) }
-            Text(tag)
+            Text(TagLabel.short(tag)).lineLimit(1).accessibilityLabel(tag)
         }
         .cnTextStyle(.meta)
         .foregroundStyle(selected ? CNColor.accentText : (color == nil ? CNColor.textSecondary : CNColor.textPrimary))
