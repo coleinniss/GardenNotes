@@ -8,9 +8,6 @@
 Times are relative (`minutesAgo` / `daysAgo`), so the library always looks current. Edit the JSON to change what's on screen.
 Caption marks point at transcript lines by index (`line`). `range` is `[start, length]` within that line.
 
-## Demo mode
-Settings › Demo › Demo notes, then quit and reopen Garden (DEBUG builds only). Your own notes, codebooks and watched names stay hidden, and nothing is saved.
-
 ## Use it (DEBUG builds only)
 Launch arguments (in the scheme, or `xcrun simctl launch booted com.slowgarden.notes …`):
 

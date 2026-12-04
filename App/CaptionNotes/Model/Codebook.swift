@@ -107,13 +107,13 @@ struct CodebookLibrary: Codable, Hashable, Sendable {
     static let defaultsKey = "codebooks"
 
     static func load(_ defaults: UserDefaults = .standard) -> CodebookLibrary {
-        guard !DemoMode.isOn, let data = defaults.data(forKey: defaultsKey),
+        guard let data = defaults.data(forKey: defaultsKey),
               let library = try? JSONDecoder().decode(CodebookLibrary.self, from: data) else { return CodebookLibrary() }
         return library
     }
 
     func save(_ defaults: UserDefaults = .standard) {
-        if !DemoMode.isOn, let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.defaultsKey) }
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.defaultsKey) }
         Codebook.known = all.flatMap(\.codes)
     }
 }

@@ -11,7 +11,6 @@
 		B200000000000000000000F1 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = B200000000000000000000F2 /* FluidAudio */; };
 		B20000000000000000000070 /* CaptionNotesUI in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000071 /* CaptionNotesUI */; };
 		B20000000000000000000072 /* CaptionNotesWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000073 /* CaptionNotesWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		B200000000000000000000D1 /* garden-mock-library.json in Resources */ = {isa = PBXBuildFile; fileRef = B200000000000000000000D2 /* garden-mock-library.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,7 +56,6 @@
 		B20000000000000000000005 /* CaptionNotesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CaptionNotesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000000000000000000073 /* CaptionNotesWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CaptionNotesWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B200000000000000000000A5 /* GardenUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GardenUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		B200000000000000000000D2 /* garden-mock-library.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "garden-mock-library.json"; path = "../MockData/garden-mock-library.json"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -121,7 +119,6 @@
 		B20000000000000000000008 = {
 			isa = PBXGroup;
 			children = (
-				B200000000000000000000D2 /* garden-mock-library.json */,
 				B20000000000000000000006 /* CaptionNotes */,
 				B20000000000000000000007 /* CaptionNotesTests */,
 				B20000000000000000000075 /* CaptionNotesWidgets */,
@@ -292,7 +289,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B200000000000000000000D1 /* garden-mock-library.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -234,7 +234,6 @@ enum ZoteroLocal {
     }
 
     private static func get(_ url: URL) async throws -> Data {
-        if DemoMode.isOn { throw ZoteroError.notRunning } // your papers stay out of a demo
         var req = URLRequest(url: url)
         req.setValue("3", forHTTPHeaderField: "Zotero-API-Version")
         let data: Data, response: URLResponse

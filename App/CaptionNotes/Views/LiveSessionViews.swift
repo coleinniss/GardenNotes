@@ -741,7 +741,7 @@ struct LiveSessionScreen: View {
             recordingName = file.name
         }
         #if DEBUG
-        if let script = MockLibrary.current?.liveSession?.captions, DemoMode.isOn || ProcessInfo.processInfo.arguments.contains(where: { $0 == "-CNMockLive" || $0 == "-CNMockCaptions" }) {
+        if let script = MockLibrary.current?.liveSession?.captions, ProcessInfo.processInfo.arguments.contains(where: { $0 == "-CNMockLive" || $0 == "-CNMockCaptions" }) {
             engine.startDemo(script)
             return
         }

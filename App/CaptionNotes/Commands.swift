@@ -20,9 +20,7 @@ struct AppCommands: Commands {
             Divider()
             Button("Import from Zotero…") { router.showsZoteroImport = true }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
-                .disabled(DemoMode.isOn)
             Button("Sync with Zotero") { router.syncZotero(store: store) }
-                .disabled(DemoMode.isOn)
             Divider()
             #endif
             Button("Share…") { router.shareRequest = UUID() }

@@ -145,7 +145,6 @@ final class Router {
             open(group.note.id, store: store, revealing: passage.range)
             return
         }
-        if DemoMode.isOn { self.store = store; filter = .all; return }
         // `-CNOpenNote "Title"` opens that note.
         if let i = args.firstIndex(of: "-CNOpenNote"), i + 1 < args.count,
            let note = store.notes.first(where: { $0.title == args[i + 1] }) {

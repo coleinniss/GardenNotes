@@ -33,10 +33,6 @@ struct SettingsView: View {
                 .tabItem { Label("Storage", systemImage: "internaldrive") }
             RemindersSettings()
                 .tabItem { Label("Reminders", systemImage: "checklist") }
-            #if DEBUG
-            DemoSettings()
-                .tabItem { Label("Demo", systemImage: "play.rectangle") }
-            #endif
         }
         .frame(width: 660, height: 640)
         #else
@@ -63,11 +59,6 @@ struct SettingsView: View {
                 NavigationLink { RemindersSettings().navigationTitle("Reminders") } label: {
                     Label("Reminders", systemImage: "checklist")
                 }
-                #if DEBUG
-                NavigationLink { DemoSettings().navigationTitle("Demo") } label: {
-                    Label("Demo", systemImage: "play.rectangle")
-                }
-                #endif
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -548,28 +539,6 @@ final class KeyMonitor {
     func stop() {
         if let token { NSEvent.removeMonitor(token) }
         token = nil
-    }
-}
-#endif
-
-#if DEBUG
-/// Made-up notes for showing Garden to people, with your own notes left alone.
-struct DemoSettings: View {
-    @AppStorage(DemoMode.key) private var on = false
-
-    var body: some View {
-        Form {
-            Section {
-                Toggle("Demo notes", isOn: $on)
-                if on != DemoMode.isOn {
-                    Text("Quit Garden and open it again to \(on ? "see the demo notes" : "get your own notes back").")
-                        .foregroundStyle(CNColor.textPrimary)
-                }
-            } footer: {
-                Text("Shows made-up notes instead of yours. Your notes stay safe and hidden. Nothing you change in the demo is saved, and live captions are made up. Widgets show the made-up notes too, and Zotero is off. After you turn this off, open Garden once to bring your own widgets back.")
-            }
-        }
-        .formStyle(.grouped)
     }
 }
 #endif

@@ -27,10 +27,6 @@ enum AttachmentStore {
             try? FileManager.default.createDirectory(at: testDirectory, withIntermediateDirectories: true)
             return testDirectory
         }
-        if DemoMode.isOn, let demo = DemoMode.filesDirectory {
-            try? FileManager.default.createDirectory(at: demo, withIntermediateDirectories: true)
-            return demo
-        }
         #endif
         let dir = base.appendingPathComponent("Attachments", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

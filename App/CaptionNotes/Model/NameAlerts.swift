@@ -16,14 +16,13 @@ enum NameAlerts {
     /// The words to listen for. First time: the Mac account's first name (iPad: none until you add one).
     static var names: [String] {
         get {
-            if DemoMode.isOn { return [] }
             if let saved = UserDefaults.standard.string(forKey: namesKey) { return parse(saved) }
             #if os(macOS)
             if let first = NSFullUserName().split(separator: " ").first { return [String(first)] }
             #endif
             return []
         }
-        set { if !DemoMode.isOn { UserDefaults.standard.set(newValue.joined(separator: ", "), forKey: namesKey) } }
+        set { UserDefaults.standard.set(newValue.joined(separator: ", "), forKey: namesKey) }
     }
 
     static var isEnabled: Bool {
