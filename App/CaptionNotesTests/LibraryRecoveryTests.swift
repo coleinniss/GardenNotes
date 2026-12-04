@@ -54,11 +54,22 @@ import Foundation
         #expect(store.note(id)?.body == "typed after")
     }
 
-    @Test func aNewLibraryHasOnlyTheWelcomeNote() {
+    @Test func aNewLibraryStartsWithTheSixIntroNotes() {
         let notes = WelcomeNote.notes()
-        #expect(notes.map(\.title) == ["Welcome to Garden"])
-        #expect(notes[0].tags.isEmpty)
-        #expect(NoteMarkup.links(in: notes[0].body).isEmpty)
-        #expect(WelcomeNote.notes()[0].id == notes[0].id)
+        #expect(notes.map(\.title) == ["Welcome to Garden", "Get started with Garden", "Live captions in Garden",
+                                        "Read PDFs in Garden", "Organize and find in Garden", "Work faster with Garden"])
+        #expect(notes[0].id == WelcomeNote.id)
+        #expect(WelcomeNote.notes().map(\.id) == notes.map(\.id)) // the same on every device
+        #expect(notes.allSatisfy { $0.tags.contains("#garden/welcome") && !$0.body.hasPrefix("# ") })
+        // Newest first: Welcome is on top.
+        #expect(notes.map(\.modified) == notes.map(\.modified).sorted(by: >))
+        // Every [[link]] in Welcome points at one of the six.
+        let titles = Set(notes.map(\.title))
+        let body = notes[0].body as NSString
+        let targets = NoteMarkup.links(in: notes[0].body).map {
+            body.substring(with: $0.inner).components(separatedBy: CharacterSet(charactersIn: "/|")).first ?? ""
+        }
+        #expect(!targets.isEmpty)
+        #expect(targets.allSatisfy(titles.contains))
     }
 }
