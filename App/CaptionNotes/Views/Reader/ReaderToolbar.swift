@@ -430,3 +430,60 @@ struct FilterNavigator: View {
         .accessibilityLabel(label)
     }
 }
+
+// MARK: - Annotation menu (a tapped highlight, box or drawing, or a quote card in the notes)
+
+/// The codes, to change what it's filed under (and its color), and Remove. Small, like the Selection Menu.
+struct AnnotationMenu: View {
+    let codes: [Code]
+    /// The tag it's filed under now (marked in the row). nil: no codes (drawings).
+    let current: String?
+    let onCode: (Code) -> Void
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if current != nil {
+                ForEach(codes) { code in
+                    let on = code.tag.caseInsensitiveCompare(current ?? "") == .orderedSame
+                    Button { onCode(code) } label: {
+                        Text(code.name)
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Color.black.opacity(0.85))
+                            .padding(.horizontal, 9)
+                            .frame(minHeight: 24)
+                            .background(Capsule().fill(code.color.fill))
+                            .overlay(Capsule().strokeBorder(Color.black.opacity(on ? 0.55 : 0), lineWidth: 1.5))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(on ? "Filed under \(code.tag)" : "Change to \(code.tag)")
+                    .accessibilityLabel(code.name)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+                Rectangle().fill(CNColor.borderDefault).frame(width: 1, height: 28).padding(.horizontal, CNSpace.s1)
+            }
+            Button(role: .destructive, action: onRemove) {
+                VStack(spacing: 2) {
+                    Image(systemName: "trash").font(.system(size: 15, weight: .medium))
+                    Text("Remove").cnTextStyle(.meta)
+                }
+                .foregroundStyle(CNColor.errorText)
+                .padding(.horizontal, 7)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Remove")
+        }
+        .padding(.horizontal, CNSpace.s3)
+        .padding(.vertical, 4)
+        .background(RoundedRectangle(cornerRadius: CNRadius.lg, style: .continuous).fill(CNColor.bgSurface))
+        .overlay(RoundedRectangle(cornerRadius: CNRadius.lg, style: .continuous).strokeBorder(CNColor.borderDefault))
+        .cnElevation(.floating)
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Annotation menu")
+    }
+}

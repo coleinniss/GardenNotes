@@ -197,6 +197,8 @@ final class ReaderPDFView: PDFView {
                 guard let self else { return }
                 #if os(macOS)
                 if NSEvent.pressedMouseButtons != 0 { self.selectionChanged(); return }
+                #else
+                if self.touches.isDown { return } // the finger is still on the glass: it settles when it lifts
                 #endif
                 self.model?.selectionEnded()
             }
@@ -286,31 +288,95 @@ final class ReaderPDFView: PDFView {
         return (page, convert(p, to: page))
     }
 
+    /// A click on an annotation (or with the Note and Text tools) acts when the button comes up, so its menu
+    /// or sticky note appears on release, not while it's still pressed.
+    private var pendingClick: (page: Int, point: CGPoint, count: Int, hit: UUID?)?
+
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        pendingClick = nil
         guard let (page, point) = location(event), let model else { return super.mouseDown(with: event) }
-        if usesDrag { beginDrag(page, point); return }
         let hit = hit(page, point)
+        let click = (page: pageIndex(page), point: point, count: event.clickCount, hit: hit)
+        if usesDrag {
+            // A box or drawing that's already there is selected, not drawn over.
+            if hit != nil { pendingClick = click } else { beginDrag(page, point) }
+            return
+        }
         switch tool {
         case .select, .highlight, .underline:
-            if hit != nil || event.clickCount == 1 && model.focusedID != nil || model.stickyID != nil {
-                model.tapped(page: pageIndex(page), at: point, count: event.clickCount, hit: hit)
+            if hit != nil { pendingClick = click; return }
+            if event.clickCount == 1 && model.focusedID != nil || model.stickyID != nil || model.menuID != nil {
+                model.tapped(page: click.page, at: point, count: event.clickCount, hit: nil)
             }
-            if hit == nil { super.mouseDown(with: event) }
+            super.mouseDown(with: event)
         default:
-            model.tapped(page: pageIndex(page), at: point, count: event.clickCount, hit: hit)
+            pendingClick = click
         }
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if pendingClick != nil { return }
         guard usesDrag, dragPage != nil, let page = dragPage else { return super.mouseDragged(with: event) }
         let p = convert(convert(event.locationInWindow, from: nil), to: page)
         continueDrag(p, straight: event.modifierFlags.contains(.shift))
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let click = pendingClick {
+            pendingClick = nil
+            model?.tapped(page: click.page, at: click.point, count: click.count, hit: click.hit)
+            return
+        }
         guard usesDrag, dragPage != nil else { return super.mouseUp(with: event) }
         endDrag()
+    }
+
+    // MARK: Right-click: Garden's own short menu instead of PDFKit's (page layouts, Look Up, Services…)
+
+    private var menuActions: [() -> Void] = []
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let model, let (page, point) = location(event) else { return nil }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menuActions = []
+        func add(_ title: String, _ symbol: String? = nil, _ run: @escaping () -> Void) {
+            let item = NSMenuItem(title: title, action: #selector(runMenuItem(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = menuActions.count
+            if let symbol { item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
+            menuActions.append(run)
+            menu.addItem(item)
+        }
+        if let id = hit(page, point), let a = model.annotation(id) {
+            if a.kind != .ink {
+                for code in model.codebooks.selected.codes {
+                    add(code.name) { model.recode(id, to: code) }
+                    menu.items.last?.state = code.tag.caseInsensitiveCompare(model.codeTag(of: a)) == .orderedSame ? .on : .off
+                }
+                menu.addItem(.separator())
+            }
+            add("Remove", "trash") { model.delete(id) }
+        } else if !(currentSelection?.string ?? "").isEmpty {
+            model.holdSelectionForMenu()
+            for code in model.codebooks.selected.codes { add("Highlight as \(code.name)") { model.code(code) } }
+            menu.addItem(.separator())
+            add("Underline", "underline") { model.code(model.currentCode, kind: .underline) }
+            add("Note", "note.text") { model.noteOnSelection() }
+            add("Copy with Citation", "doc.on.doc") { model.copySelection() }
+            add("Add to Notes", "doc.badge.plus") { model.selectionToNotes() }
+        } else {
+            add("Zoom In", "plus.magnifyingglass") { [weak self] in self?.zoomIn(nil) }
+            add("Zoom Out", "minus.magnifyingglass") { [weak self] in self?.zoomOut(nil) }
+            add("Fit Width", "arrow.left.and.right") { [weak self] in self?.autoScales = true }
+        }
+        return menu
+    }
+
+    @objc private func runMenuItem(_ item: NSMenuItem) {
+        guard menuActions.indices.contains(item.tag) else { return }
+        menuActions[item.tag]()
     }
 
     override func keyDown(with event: NSEvent) {
@@ -361,7 +427,18 @@ final class ReaderPDFView: PDFView {
     private var offsetObservation: NSKeyValueObservation?
     private weak var scroller: UIScrollView?
 
+    /// Whether a finger is on the page, so the Selection Menu waits until it lifts.
+    fileprivate lazy var touches: TouchWatcher = {
+        let g = TouchWatcher()
+        g.onLift = { [weak self] in
+            guard let self, !(self.currentSelection?.string ?? "").isEmpty else { return }
+            self.selectionChanged()
+        }
+        return g
+    }()
+
     private func platformSetUp() {
+        addGestureRecognizer(touches)
         addGestureRecognizer(tap)
         addGestureRecognizer(doubleTap)
         addGestureRecognizer(pan)
@@ -380,12 +457,15 @@ final class ReaderPDFView: PDFView {
     override var canBecomeFirstResponder: Bool { true }
 
     @objc private func onTap(_ g: UITapGestureRecognizer) {
-        guard g.state == .ended, let model, !usesDrag else { return }
+        guard g.state == .ended, let model else { return }
         if !isFirstResponder { becomeFirstResponder() }
         let p = g.location(in: self)
         guard let page = page(for: p, nearest: true) else { return }
         let point = convert(p, to: page)
-        model.tapped(page: pageIndex(page), at: point, count: g.numberOfTapsRequired, hit: hit(page, point))
+        let hit = hit(page, point)
+        // Area and Ink: a tap selects a box or drawing that's already there.
+        if usesDrag && hit == nil { return }
+        model.tapped(page: pageIndex(page), at: point, count: g.numberOfTapsRequired, hit: hit)
     }
 
     @objc private func onPan(_ g: UIPanGestureRecognizer) {
@@ -434,6 +514,36 @@ final class ReaderPDFView: PDFView {
 }
 
 #if os(iOS)
+/// Watches fingers on the page without taking them from PDFKit: it never recognizes, never cancels anything.
+final class TouchWatcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    private(set) var isDown = false
+    var onLift: () -> Void = {}
+
+    init() {
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+        delegate = self
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { isDown = true }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { lifted(event) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { lifted(event) }
+
+    private func lifted(_ event: UIEvent) {
+        let stillDown = (event.allTouches ?? []).contains { $0.phase != .ended && $0.phase != .cancelled }
+        guard !stillDown else { return }
+        isDown = false
+        state = .failed
+        onLift()
+    }
+
+    override func reset() { isDown = false }
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+
 /// Lets the reader's taps run alongside PDFKit's own (text selection, links).
 private final class SimultaneousTaps: NSObject, UIGestureRecognizerDelegate {
     static let shared = SimultaneousTaps()

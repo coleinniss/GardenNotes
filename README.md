@@ -2,7 +2,7 @@
 
 Garden is a notes app for **iPad and Mac**. It brings live captions, notes, PDFs and tags together in one place. The look is slow and quiet, themed on wind, gardens and plants.
 
-It's built with SwiftUI and has no third-party code packages. Notes are kept on your device. You can turn on iCloud sync to have the same notes on your Mac and iPad.
+It's built with SwiftUI. Its one third-party package is [FluidAudio](https://github.com/FluidInference/FluidAudio), which runs the open caption models. Notes are kept on your device. You can turn on iCloud sync to have the same notes on your Mac and iPad.
 
 > **Status:** early version (0.1), in active development. The code still uses the app's first name, *CaptionNotes*, in folder, target and bundle names.
 
@@ -13,7 +13,38 @@ It's built with SwiftUI and has no third-party code packages. Notes are kept on 
 - **Import:** bring in Markdown, text files, folders and Bear exports, with their tables and links.
 - **Tables and links** from Bear now work on both iPad and Mac.
 - **Cleaner links:** `[[Note title]]` shows as a link in tagged parts and annotations.
-- **New libraries** start with one welcome note instead of sample notes.
+- **New libraries** start with six short notes that show you around Garden: *Welcome to Garden* links into the other five.
+
+#### Caption model changes
+Live captions can now use an **open speech model that runs on your device**, instead of only Apple's speech recognition.
+
+- **What it is:** two open models from NVIDIA, run on Apple silicon through FluidAudio (Core ML). **Nemotron Speech Streaming 0.6B** writes the live captions, and **Parakeet TDT 0.6B v2** checks their punctuation.
+- **Why:** Apple's recognizer starts over after every pause of about 1.4 seconds. It never hears what came before or after, so it guesses commas and periods badly, and a speaker catching their breath gets a period mid-sentence.
+- **How it works now:**
+  - Nemotron listens to the whole session as **one continuous stream**, so it keeps the context it needs to place commas.
+  - A caption line ends **where the model ends a sentence**, not at a pause.
+  - When a line is finished, Parakeet hears the same audio again. **Only its commas and periods are copied over**, matched word by word. If the two heard the line too differently, it's left as it is, so the words you see never change under you.
+  - After about 3 seconds of quiet, or 4 minutes of talk with no long pause (at the next sentence break), the stream starts fresh. This keeps punctuation from thinning out in long sessions.
+- **Download:** about 1 GB, once, from Hugging Face. Start it in **Settings › Microphone**, or Garden starts it in the background on Wi-Fi the first time you caption. It never downloads on cellular or Low Data Mode by itself.
+- **Where it runs:** Macs and iPads with Apple silicon. iPads with less than 8 GB of memory skip the punctuation check. Intel Macs, and any device before the download finishes, use Apple's recognizer as before.
+- **Privacy:** with the open model, speech never leaves the device.
+
+#### Storage
+- **Smaller recordings:** sessions are recorded in mono at 32 kbps, about 14 MB an hour (half the size, with no difference for speech).
+- **Settings › Storage** shows what Garden uses on this device: recordings, PDFs, pictures, notes and the caption models. Files left behind by notes deleted from the Trash can be removed there.
+- **How long to keep things:**
+  - Recordings: **Keep 30 days** (then the audio is deleted, and the captions, highlights and notes stay), **Forever**, or **Save in iCloud**.
+  - PDFs: **Keep on this device** or **Save in iCloud**.
+  - **Save in iCloud** removes this device's copy of anything you haven't opened here for 30 days, and only after iCloud confirms it has the whole file. It downloads again when you open it.
+- **One copy per PDF:** the same PDF added to several notes is stored once.
+
+#### Bug fixes
+- **PDF reader:** selecting a highlight, underline, box or drawing now shows a small menu to **change its code** (its color and #tag) or **Remove** it. Removing a highlight also takes its quote card out of the notes, and Undo puts both back.
+- **PDF reader:** boxes drawn with the Area tool can be selected and removed. Before, they couldn't be clicked.
+- **PDF reader:** menus now appear when you **lift your finger or release the click**, not as soon as you press.
+- **PDF reader notes:** clicking a quote card in the notes opens the same small menu, to recode or remove it.
+- **Mac:** right-clicking a PDF page shows Garden's own short menu (codes, Copy with Citation, Add to Notes, zoom) instead of the system menu.
+- **Notes:** the toolbar at the bottom stays faint until you press it or point at it, so it doesn't cover your writing.
 
 ## Features
 

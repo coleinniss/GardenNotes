@@ -94,6 +94,16 @@ final class ReaderModel {
     var editingID: UUID?
     /// Sticky note or text box open beside the page (RD4).
     var stickyID: UUID?
+    /// The small menu beside an annotation tapped on the page (codes and Remove). Opens when the click or tap is released.
+    var menuID: UUID?
+    /// The same menu for a quote card clicked in the notes: the card's text range, its link, and where it is in the notes.
+    var cardMenu: CardMenu?
+
+    struct CardMenu: Equatable {
+        var range: NSRange
+        var link: String?
+        var rect: CGRect
+    }
 
     var filter = AnnotationFilter()
     var pending: PendingSelection?
@@ -206,7 +216,7 @@ final class ReaderModel {
         focusedID = a.id
     }
 
-    /// Removing is reversible, so it uses Undo instead of a confirm dialog.
+    /// Removing is reversible, so it uses Undo instead of a confirm dialog. Its quote card in the notes goes too.
     func delete(_ id: UUID) {
         var removed: (ReaderAnnotation, Int)?
         commit { list in
@@ -215,10 +225,84 @@ final class ReaderModel {
         if focusedID == id { focusedID = nil }
         if editingID == id { editingID = nil }
         if stickyID == id { stickyID = nil }
+        if menuID == id { menuID = nil }
         guard let (a, index) = removed else { return }
+        let card = cardRange(of: a).map(removeCardText)
         router?.showToast(Toast(.undo, "\(a.kind.title) removed", actionTitle: "Undo")) { [weak self] in
             self?.commit { $0.insert(a, at: min(index, $0.count)) }
+            if let card { self?.putCardBack(card) }
         }
+    }
+
+    // MARK: Codes and Remove (the annotation menu, on the page and in the notes)
+
+    /// The words a card quotes for this annotation.
+    private func cardWords(_ a: ReaderAnnotation) -> String { a.kind == .note ? a.comment : a.quote }
+
+    private func cardRange(of a: ReaderAnnotation) -> NSRange? {
+        guard let attachment, let body = note?.body, !cardWords(a).isEmpty else { return nil }
+        return LiveQuote.cardRange(quoting: cardWords(a), source: a.citation(in: attachment), in: body)
+    }
+
+    private func removeCardText(_ range: NSRange) -> (at: Int, text: String)? {
+        guard let store, let body = note?.body, NSMaxRange(range) <= (body as NSString).length else { return nil }
+        let cut = LiveQuote.removing(card: range, from: body)
+        store.update(noteID) { $0.body = cut.body }
+        notesSelection = NSRange(location: min(cut.at, (cut.body as NSString).length), length: 0)
+        return (cut.at, cut.text)
+    }
+
+    private func putCardBack(_ card: (at: Int, text: String)?) {
+        guard let card, let store, let body = note?.body else { return }
+        let ns = body as NSString
+        store.update(noteID) { $0.body = ns.replacingCharacters(in: NSRange(location: min(card.at, ns.length), length: 0), with: card.text) }
+    }
+
+    /// The code an annotation is filed under: its first #tag that's a code, else its color's tag.
+    func codeTag(of a: ReaderAnnotation) -> String {
+        a.tags.first { Codebook.code(forTag: $0) != nil } ?? a.color.defaultTag
+    }
+
+    /// Another code: the annotation takes its color, its #tag replaces the old code's, and its card in the notes says so.
+    func recode(_ id: UUID, to code: Code) {
+        guard let a = annotation(id) else { return }
+        let old = codeTag(of: a)
+        let range = cardRange(of: a)
+        update(id) { x in
+            x.color = code.color
+            if let i = x.tags.firstIndex(where: { $0.caseInsensitiveCompare(old) == .orderedSame }) { x.tags[i] = code.tag }
+            else if !x.tags.contains(code.tag) { x.tags.insert(code.tag, at: 0) }
+        }
+        if let range, let body = note?.body, let new = LiveQuote.retag(card: range, to: code.tag, in: body) {
+            store?.update(noteID) { $0.body = new }
+        }
+    }
+
+    /// The annotation a quote card in the notes stands for.
+    func annotation(forQuoteLink link: String?) -> ReaderAnnotation? {
+        guard let link, let place = LiveQuote.page(forLink: link) else { return nil }
+        let words = place.quote.lowercased()
+        guard !words.isEmpty else { return nil }
+        return annotations.first(where: { $0.page == place.page && cardWords($0).lowercased() == words })
+            ?? annotations.first(where: { $0.page == place.page && cardWords($0).lowercased().contains(words) })
+    }
+
+    /// A card's menu › a code: the card and its highlight both change.
+    func recodeCard(_ menu: CardMenu, to code: Code) {
+        if let a = annotation(forQuoteLink: menu.link) {
+            recode(a.id, to: code)
+        } else if let body = note?.body, let new = LiveQuote.retag(card: menu.range, to: code.tag, in: body) {
+            store?.update(noteID) { $0.body = new }
+        }
+        cardMenu = nil
+    }
+
+    /// A card's menu › Remove: the card leaves the notes and its highlight leaves the page. Undo puts both back.
+    func removeCard(_ menu: CardMenu) {
+        cardMenu = nil
+        if let a = annotation(forQuoteLink: menu.link) { delete(a.id); return }
+        guard let card = removeCardText(menu.range) else { return }
+        router?.showToast(Toast(.undo, "Quote removed", actionTitle: "Undo")) { [weak self] in self?.putCardBack(card) }
     }
 
     /// Quote it into the reading note with a citation.
@@ -257,13 +341,7 @@ final class ReaderModel {
 
     /// Called when a text selection on the page settles.
     func selectionEnded() {
-        guard let view = pdfView, let doc = document, let sel = view.currentSelection,
-              let page = sel.pages.first else { pending = nil; return }
-        let text = (sel.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { pending = nil; return }
-        let rects = Self.lineRects(sel, on: page)
-        guard !rects.isEmpty else { pending = nil; return }
-        let selection = PendingSelection(page: doc.index(for: page), rects: rects, text: text)
+        guard let selection = currentSelection() else { pending = nil; return }
         guard selection != pending else { return }
         switch tool {
         // The tools code with the toolbar's code: highlight (or underline) in its color, tagged, into the notes.
@@ -271,6 +349,21 @@ final class ReaderModel {
         case .underline: self.code(currentCode, kind: .underline, from: selection)
         default: pending = selection
         }
+    }
+
+    /// The text selected on the page now, as the Selection Menu would use it.
+    func currentSelection() -> PendingSelection? {
+        guard let view = pdfView, let doc = document, let sel = view.currentSelection, let page = sel.pages.first else { return nil }
+        let text = (sel.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let rects = Self.lineRects(sel, on: page)
+        guard !text.isEmpty, !rects.isEmpty else { return nil }
+        return PendingSelection(page: doc.index(for: page), rects: rects, text: text)
+    }
+
+    /// Right-click on selected words: the menu's items act on them, whatever tool is picked (nothing is marked yet).
+    func holdSelectionForMenu() {
+        menuID = nil
+        if let s = currentSelection() { pending = s }
     }
 
     /// One tap on a color highlights and adds that color's tag.
@@ -335,9 +428,7 @@ final class ReaderModel {
     /// A coded quote's words were clicked in the notes: go to its highlight (or at least its page).
     func jump(toQuote link: String) {
         guard let place = LiveQuote.page(forLink: link) else { return }
-        let words = place.quote.lowercased()
-        if let match = annotations.first(where: { $0.page == place.page && !words.isEmpty && $0.quote.lowercased() == words })
-            ?? annotations.first(where: { $0.page == place.page && !words.isEmpty && $0.quote.lowercased().contains(words) }) {
+        if let match = annotation(forQuoteLink: link) {
             focus(match.id)
         } else {
             go(toPage: place.page)
@@ -360,13 +451,15 @@ final class ReaderModel {
     /// A tap or click on the page. `hit` is the annotation under it, if any.
     func tapped(page: Int, at point: CGPoint, count: Int, hit: UUID?) {
         switch tool {
-        case .select, .highlight, .underline:
+        case .select, .highlight, .underline, .area, .ink:
             if let hit {
                 focus(hit, scroll: false)
-                if count >= 2 { edit(hit) }
+                pending = nil
+                if count >= 2 { menuID = nil; edit(hit) } else { menuID = hit }
             } else {
                 focusedID = nil
                 editingID = nil
+                menuID = nil
                 closeSticky()
             }
         case .note:
@@ -387,8 +480,6 @@ final class ReaderModel {
         case .eraser:
             // The Eraser removes whole strokes.
             if let hit, let a = annotation(hit), a.kind == .ink { delete(hit) }
-        case .area, .ink:
-            break
         }
     }
 
@@ -427,6 +518,7 @@ final class ReaderModel {
     // MARK: Focus and editing
 
     func focus(_ id: UUID, scroll: Bool = true) {
+        if menuID != id { menuID = nil }
         focusedID = id
         if editingID != id { editingID = nil }
         guard scroll, let a = annotation(id), let view = pdfView, let page = document?.page(at: a.page) else { return }

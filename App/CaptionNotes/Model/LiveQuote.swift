@@ -145,4 +145,46 @@ enum LiveQuote {
         guard found.location != NSNotFound else { return nil }
         return ns.replacingCharacters(in: found, with: "")
     }
+
+    // MARK: Changing a card (the reader's notes: a code, or Remove)
+
+    /// The card in `body` that quotes `words` from `source` ("Cell Biology, p. 12"), if there is one.
+    static func cardRange(quoting words: String, source: String, in body: String) -> NSRange? {
+        let ns = body as NSString
+        let flat = words.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        return lockedRanges(in: body).first { r in
+            let card = ns.substring(with: r)
+            return card.contains("“\(flat)”") && card.contains("> — \(source) · ")
+        }
+    }
+
+    /// The card's code tag: the "#tag" after the last " · ".
+    static func tag(ofCard range: NSRange, in body: String) -> String? {
+        let card = (body as NSString).substring(with: range)
+        guard let r = card.range(of: " · #", options: .backwards) else { return nil }
+        let tag = card[card.index(after: card.index(after: card.index(after: r.lowerBound)))...]
+        return String(tag.prefix { !$0.isWhitespace })
+    }
+
+    /// `body` with the card's code changed to `tag`. nil if the card has no code.
+    static func retag(card range: NSRange, to tag: String, in body: String) -> String? {
+        let ns = body as NSString
+        guard NSMaxRange(range) <= ns.length, let old = self.tag(ofCard: range, in: body) else { return nil }
+        let card = ns.substring(with: range)
+        guard let r = card.range(of: " · \(old)", options: .backwards) else { return nil }
+        return ns.replacingCharacters(in: range, with: card.replacingCharacters(in: r, with: " · \(tag)"))
+    }
+
+    /// `body` without the card, and without the blank line it leaves (so the text around it closes up).
+    /// `at` and `text` put it back (Undo).
+    static func removing(card range: NSRange, from body: String) -> (body: String, at: Int, text: String) {
+        let ns = body as NSString
+        var r = range
+        // The card's own line break, then one blank line (or the blank line before it, at the end).
+        if NSMaxRange(r) < ns.length, ns.character(at: NSMaxRange(r)) == 10 { r.length += 1 }
+        if NSMaxRange(r) < ns.length, ns.character(at: NSMaxRange(r)) == 10 { r.length += 1 }
+        else if r.location > 0, ns.character(at: r.location - 1) == 10, NSMaxRange(r) == ns.length { r.location -= 1; r.length += 1 }
+        let text = ns.substring(with: r)
+        return (ns.replacingCharacters(in: r, with: ""), r.location, text)
+    }
 }

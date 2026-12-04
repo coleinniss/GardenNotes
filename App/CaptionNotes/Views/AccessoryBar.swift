@@ -20,6 +20,24 @@ struct AccessoryBar: View {
     @Binding var showsAllTools: Bool
     let headingLevel: Int?
     let onTool: (EditorTool) -> Void
+    /// The bar stays faint, so the note shows through, until it's pressed or the pointer is over it.
+    @State private var awake = false
+    @State private var hovering = false
+    @State private var sleepTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    private var faint: Bool { !(awake || hovering || showsAllTools || reduceTransparency) }
+
+    /// Pressed: fully there, then faint again after a few quiet seconds.
+    private func wake() {
+        awake = true
+        sleepTask?.cancel()
+        sleepTask = Task {
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            awake = false
+        }
+    }
 
     var body: some View {
         Group {
@@ -66,6 +84,10 @@ struct AccessoryBar: View {
         .frame(maxWidth: 720)
         .cnCard(radius: 16)
         .cnElevation(.floating)
+        .opacity(faint ? 0.4 : 1)
+        .onHover { hovering = $0 }
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in if !awake { wake() } }.onEnded { _ in wake() })
+        .cnAnimation(CNMotion.standard(), value: faint)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 

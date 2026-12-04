@@ -34,9 +34,16 @@ struct ReadingNotesPane: View {
                     // The notes list the codes: one click on a coded quote's words goes to its highlight.
                     liveQuoteClicks: 1,
                     onLiveQuote: { model.jump(toQuote: $0) },
+                    // Released on a card: its highlight is shown on the page, and a small menu changes its code or removes it.
+                    onQuoteCard: { click in
+                        if let link = click.link { model.jump(toQuote: link) }
+                        model.menuID = nil
+                        model.cardMenu = ReaderModel.CardMenu(range: click.range, link: click.link, rect: click.rect)
+                    },
                     onExitTop: { titleFocus += 1 }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay { cardMenu(body: note.body) }
                 .padding(.top, CNSpace.s2)
                 .overlay(alignment: .topLeading) {
                     if note.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -53,5 +60,30 @@ struct ReadingNotesPane: View {
         .padding(.top, CNSpace.s4)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(CNColor.bgSurface)
+        // Typing, moving the caret or picking something on the page closes it.
+        .onChange(of: model.notesSelection) { model.cardMenu = nil }
+        .onChange(of: note?.body) { model.cardMenu = nil }
+        .onChange(of: model.menuID) { if model.menuID != nil { model.cardMenu = nil } }
+        .onKeyPress(.escape) {
+            guard model.cardMenu != nil else { return .ignored }
+            model.cardMenu = nil
+            return .handled
+        }
+    }
+
+    @ViewBuilder private func cardMenu(body: String) -> some View {
+        GeometryReader { geo in
+            if let menu = model.cardMenu, NSMaxRange(menu.range) <= (body as NSString).length {
+                let below = menu.rect.maxY + 56 < geo.size.height
+                let annotation = model.annotation(forQuoteLink: menu.link)
+                AnnotationMenu(codes: model.codebooks.selected.codes,
+                               current: annotation.map(model.codeTag) ?? LiveQuote.tag(ofCard: menu.range, in: body) ?? "",
+                               onCode: { model.recodeCard(menu, to: $0) },
+                               onRemove: { model.removeCard(menu) })
+                    .position(x: min(max(menu.rect.midX, 200), max(geo.size.width - 200, 200)),
+                              y: below ? menu.rect.maxY + 30 : max(menu.rect.minY - 30, 28))
+                    .transition(.opacity)
+            }
+        }
     }
 }

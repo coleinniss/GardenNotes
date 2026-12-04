@@ -1004,6 +1004,9 @@ final class NoteNSTextView: NSTextView {
     /// A coded live quote clicked `liveQuoteClicks` times.
     var onLiveQuote: ((String) -> Void)?
     var liveQuoteClicks = 2
+    var onQuoteCard: ((QuoteCardClick) -> Void)?
+    /// A card pressed, waiting for the button to come up.
+    private var pressedCard: (range: NSRange, link: String?)?
     var onImage: ((String) -> Void)?
     var onPasteImage: ((Data) -> Void)?
     var onFocusChange: ((Bool) -> Void)?
@@ -1036,6 +1039,7 @@ final class NoteNSTextView: NSTextView {
         }
         // A coded live quote isn't editable: clicks anywhere on its card never place the caret there.
         if let card = liveQuoteCard(at: point) {
+            if onQuoteCard != nil { pressedCard = card; return }
             if event.clickCount == liveQuoteClicks, let link = card.link { onLiveQuote?(link) }
             return
         }
@@ -1048,6 +1052,15 @@ final class NoteNSTextView: NSTextView {
             return
         }
         super.mouseDown(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let card = pressedCard else { return super.mouseUp(with: event) }
+        pressedCard = nil
+        let box = cardBox(card.range).offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y)
+        guard let clip = enclosingScrollView?.contentView else { return }
+        let r = convert(box, to: clip).offsetBy(dx: -clip.bounds.minX, dy: -clip.bounds.minY)
+        onQuoteCard?(QuoteCardClick(range: card.range, link: card.link, rect: r))
     }
 
     /// The note link under a point, if the point is on its text.
@@ -1304,6 +1317,12 @@ extension NoteTextView {
     #endif
 }
 
+struct QuoteCardClick: Equatable {
+    var range: NSRange
+    var link: String?
+    var rect: CGRect
+}
+
 struct NoteTextView {
     var text: String
     @Binding var selection: NSRange
@@ -1339,6 +1358,9 @@ struct NoteTextView {
     /// `onLiveQuote` with the quote's link back to its caption.
     var liveQuoteClicks = 2
     var onLiveQuote: (String) -> Void = { _ in }
+    /// Set to give a coded quote card its own menu: called when a click or tap on the card is released, with the
+    /// card's text range, its link, and where it is in the visible text (this view's coordinates).
+    var onQuoteCard: ((QuoteCardClick) -> Void)? = nil
     /// The title sits above the text like its first line: ↑ on the first line, or Delete at the very start,
     /// moves up into it.
     var onExitTop: (() -> Void)? = nil
@@ -1551,6 +1573,7 @@ final class NoteTextCoordinator: NSObject {
         guard textView != nil else { return }
         #if os(macOS)
         textView?.liveQuoteClicks = view.liveQuoteClicks
+        textView?.onQuoteCard = view.onQuoteCard
         #endif
         isApplying = true
         defer { isApplying = false }
@@ -2017,6 +2040,7 @@ extension NoteTextCoordinator: UIGestureRecognizerDelegate {
     @objc func handleTap(_ gesture: UITapGestureRecognizer) {
         let point = gesture.location(in: textView)
         if let quote = link(at: point, key: .cnLiveQuote) {
+            if let onCard = parent.onQuoteCard, let click = card(at: point, link: quote) { onCard(click); return }
             if parent.liveQuoteClicks == 1 { parent.onLiveQuote(quote) }
             return
         }
@@ -2039,6 +2063,19 @@ extension NoteTextCoordinator: UIGestureRecognizerDelegate {
         }
         return checkboxMarker(at: point) != nil || link(at: point) != nil || link(at: point, key: .cnLiveQuote) != nil
             || image(at: point) != nil
+    }
+
+    /// The quote card holding the words at `point`, and where it shows (relative to what's scrolled into view).
+    private func card(at point: CGPoint, link: String) -> QuoteCardClick? {
+        guard let tv = textView else { return nil }
+        let p = CGPoint(x: point.x - tv.textContainerInset.left, y: point.y - tv.textContainerInset.top)
+        var fraction: CGFloat = 0
+        let index = tv.noteLayout.characterIndexForGlyph(at: tv.noteLayout.glyphIndex(for: p, in: tv.textContainer, fractionOfDistanceThroughGlyph: &fraction))
+        guard let range = LiveQuote.lockedRanges(in: tv.text).first(where: { NSLocationInRange(index, $0) }) else { return nil }
+        let glyphs = tv.noteLayout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        let box = tv.noteLayout.boundingRect(forGlyphRange: glyphs, in: tv.textContainer)
+            .offsetBy(dx: tv.textContainerInset.left - tv.contentOffset.x, dy: tv.textContainerInset.top - tv.contentOffset.y)
+        return QuoteCardClick(range: range, link: link, rect: box)
     }
 
     private func image(at point: CGPoint) -> String? {

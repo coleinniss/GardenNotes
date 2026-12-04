@@ -238,6 +238,18 @@ private struct OverPage: View {
                               y: below ? r.maxY + 36 : max(r.minY - 36, 32))
                     .transition(.opacity)
             }
+            if model.pending == nil, model.stickyID == nil, let id = model.menuID, let a = model.annotation(id),
+               let r = model.viewRect(page: a.page, rect: a.bounds), r.maxY > 0, r.minY < size.height {
+                let below = r.maxY + 48 < size.height - 8
+                AnnotationMenu(codes: model.codebooks.selected.codes,
+                               current: a.kind == .ink ? nil : model.codeTag(of: a),
+                               onCode: { model.recode(id, to: $0) },
+                               onRemove: { model.delete(id) })
+                    .position(x: min(max(r.midX, 220), max(size.width - 220, 220)),
+                              y: below ? r.maxY + 34 : max(r.minY - 34, 30))
+                    .transition(.opacity)
+                    .id(id)
+            }
             if let id = model.stickyID, let a = model.annotation(id), let r = model.viewRect(page: a.page, rect: a.bounds),
                r.maxY > 0, r.minY < size.height {
                 // Below the words it's about (the highlight made with it, else the note's own icon), so they stay
