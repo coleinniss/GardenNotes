@@ -1,13 +1,18 @@
 //  CaptionEngine.swift
-//  Live captions (Figma 15 C2): the microphone feeds Apple's speech recognizer, on device when it can.
-//  Words show as they're heard (the grey "partial" line); after a pause the line is finished and kept.
-//  Recognition tasks are restarted after each line, which also keeps them under the system's ~1 minute limit.
+//  Live captions (Figma 15 C2). Words show as they're heard (the grey "partial" line), then the line is finished and kept.
+//  Two recognizers:
+//  - Nemotron (open model, on device, see SpeechModels): one continuous stream for the whole session, so it keeps
+//    the context it needs for commas and periods. A line ends where the model ends a sentence, not at a breath.
+//    After a line is finished, a slower second pass (Parakeet) re-hears it and only its punctuation is updated.
+//  - Apple's speech recognizer (the fallback): a line ends after a pause, and the recognition task is restarted
+//    after each line, which also keeps it under the system's ~1 minute limit.
 
 import Foundation
 import Speech
 import AVFoundation
 import Observation
 import Accelerate
+import FluidAudio
 #if os(macOS)
 import AppKit
 #endif
@@ -46,6 +51,7 @@ struct SessionRecording: Codable, Hashable, Sendable {
 private final class RequestBox: @unchecked Sendable {
     private let lock = NSLock()
     private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var stream: NemotronStream?
     private var file: AVAudioFile?
     /// Converts a different mic's audio into the recording's format (after switching mics mid-session).
     private var converter: AVAudioConverter?
@@ -64,6 +70,7 @@ private final class RequestBox: @unchecked Sendable {
     var buffers: Int { lock.lock(); defer { lock.unlock() }; return _buffers }
 
     func set(_ r: SFSpeechAudioBufferRecognitionRequest?) { lock.lock(); request = r; lock.unlock() }
+    func setStream(_ s: NemotronStream?) { lock.lock(); stream = s; lock.unlock() }
     func setFile(_ f: AVAudioFile?) {
         lock.lock(); file = f; converter = nil
         if let f { _sampleRate = f.processingFormat.sampleRate; _framesWritten = 0 }
@@ -80,6 +87,7 @@ private final class RequestBox: @unchecked Sendable {
         _level = max(Float(max(0, min(1, (db + 60) / 50))), _level * 0.8)
         if db > -45 { _lastSound = CFAbsoluteTimeGetCurrent() } // above room hush; speech near a mic is about −35…−20 dB
         request?.append(buffer)
+        stream?.append(buffer)
         write(buffer)
     }
 
@@ -142,6 +150,12 @@ final class CaptionEngine {
     private(set) var partialID = UUID()
     /// Called with each finished line.
     var onLine: (CaptionLine) -> Void = { _ in }
+    /// Called when the second pass fixes a finished line's commas and periods (same line id; its words don't change).
+    var onPunctuationFix: (UUID, PunctuationFix) -> Void = { _, _ in }
+
+    enum Recognizer: Equatable { case apple, nemotron }
+    /// Which recognizer is making the captions right now.
+    private(set) var recognizerInUse: Recognizer = .apple
 
     /// The mic being listened to right now.
     private(set) var micName: String?
@@ -173,6 +187,19 @@ final class CaptionEngine {
     /// On-device recognition kept failing, so Apple's servers are used instead.
     private var useServer = false
 
+    // Nemotron
+    private var streamModel: StreamingNemotronAsrManager?
+    private var stream: NemotronStream?
+    /// Runs until the stream's last text has been shown; the next stream waits for it.
+    private var streamListener: Task<Void, Never>?
+    /// Everything the stream has heard since it last (re)started, and how many Characters of it are finished lines.
+    private var streamText = ""
+    private var streamUsed = 0
+    /// Where (16 kHz samples into the stream) the line being heard starts, for the second pass.
+    private var lineAudioStart = 0
+    private var streamStartedAt = 0
+    private var flushPending = false
+
     /// Paused by a phone call, Siri or another app taking the mic (iPad).
     private var interrupted = false
 
@@ -183,8 +210,14 @@ final class CaptionEngine {
     static let pause: TimeInterval = 1.4
     /// A line that runs this long is cut so captions keep moving.
     static let maxLine: TimeInterval = 40
+    /// Nemotron: quiet this long starts the stream again (FluidAudio: punctuation thins out over very long streams).
+    static let restartAfterQuiet: TimeInterval = 3
+    /// Nemotron: after this much talk without a long silence, the stream restarts at the next sentence break.
+    static let longestStream: TimeInterval = 240
 
-    var isOnDevice: Bool { (recognizer?.supportsOnDeviceRecognition ?? false) && !useServer }
+    var isOnDevice: Bool {
+        recognizerInUse == .nemotron || ((recognizer?.supportsOnDeviceRecognition ?? false) && !useServer)
+    }
 
     /// Where to save the session's audio (set before `start()`); nil records nothing.
     var recordingURL: URL?
@@ -203,18 +236,24 @@ final class CaptionEngine {
         state = .starting
         permissionOff = false
         quickFailures = 0
-        guard let recognizer else { return fail("Captions aren’t available for this language.") }
-        // The microphone first (it's what people expect to be asked about), then speech recognition.
+        // The microphone first (it's what people expect to be asked about).
         guard await waiting(for: "Microphone", Self.micAllowed) else {
             permissionOff = true
             return fail("The microphone is off for Garden. Turn it on in \(Self.privacyPlace) › Microphone, then try again.")
         }
-        guard await waiting(for: "Speech Recognition", Self.speechAllowed) else {
-            permissionOff = true
-            return fail("Speech recognition is off for Garden. Turn it on in \(Self.privacyPlace) › Speech Recognition, then try again.")
+        // The open model when it's downloaded (it doesn't need Speech Recognition permission); otherwise Apple's.
+        streamModel = await SpeechModels.shared.streamForSession()
+        guard state == .starting else { return releaseStreamModel() } // stopped meanwhile
+        recognizerInUse = streamModel == nil ? .apple : .nemotron
+        if recognizerInUse == .apple {
+            guard let recognizer else { return fail("Captions aren’t available for this language.") }
+            guard await waiting(for: "Speech Recognition", Self.speechAllowed) else {
+                permissionOff = true
+                return fail("Speech recognition is off for Garden. Turn it on in \(Self.privacyPlace) › Speech Recognition, then try again.")
+            }
+            guard state == .starting else { return } // stopped while the prompt was up
+            guard recognizer.isAvailable else { return fail("Captions aren’t available right now. Check your connection and try again.") }
         }
-        guard state == .starting else { return } // stopped while the prompt was up
-        guard recognizer.isAvailable else { return fail("Captions aren’t available right now. Check your connection and try again.") }
         do {
             try startAudio()
         } catch {
@@ -226,14 +265,13 @@ final class CaptionEngine {
         })
         startedAt = .now
         state = .live
-        beginTask()
+        beginListening()
         startTicker()
     }
 
     func pause() {
         guard state == .live else { return }
-        finishLine()
-        cancelTask()
+        endListening()
         audio.pause()
         accumulated = elapsed
         startedAt = nil
@@ -254,12 +292,12 @@ final class CaptionEngine {
         audioStartedAt = .now
         startedAt = .now
         state = .live
-        beginTask()
+        beginListening()
     }
 
     func stop() {
-        finishLine()
-        cancelTask()
+        endListening()
+        releaseStreamModel()
         ticker?.invalidate()
         ticker = nil
         observers.forEach(NotificationCenter.default.removeObserver)
@@ -364,7 +402,7 @@ final class CaptionEngine {
     private func restartInput() {
         guard state == .live || state == .paused else { return }
         let wasLive = state == .live
-        if wasLive { finishLine(); cancelTask() }
+        if wasLive { endListening() }
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         stopAudio()
@@ -378,7 +416,7 @@ final class CaptionEngine {
         })
         noAudio = false
         noSound = false
-        if wasLive { beginTask() } else { audio.pause() }
+        if wasLive { beginListening() } else { audio.pause() }
     }
 
     /// The format to tap the input with. After switching devices the node's output format can still be the
@@ -477,6 +515,7 @@ final class CaptionEngine {
         let audioAge = Date().timeIntervalSince(audioStartedAt)
         if noAudio != (!gotAudio && audioAge > 2.5) { noAudio.toggle() }
         if noSound != (gotAudio && silentFor > 8) { noSound.toggle() }
+        if recognizerInUse == .nemotron { return tickStream() }
         guard !partial.isEmpty else { return }
         if Date().timeIntervalSince(lastHeard) > Self.pause || elapsed - partialStart > Self.maxLine {
             finishLine()
@@ -485,12 +524,146 @@ final class CaptionEngine {
         }
     }
 
-    private func finishLine() {
+    @discardableResult private func finishLine() -> CaptionLine? {
         let text = partial.trimmingCharacters(in: .whitespacesAndNewlines)
         partial = ""
-        guard !text.isEmpty else { return }
-        onLine(CaptionLine(id: partialID, start: partialStart, text: text))
+        guard !text.isEmpty else { return nil }
+        let line = CaptionLine(id: partialID, start: partialStart, text: text)
+        onLine(line)
         partialID = UUID()
+        return line
+    }
+
+    // MARK: Listening with either recognizer
+
+    private func beginListening() {
+        recognizerInUse == .nemotron ? beginStream() : beginTask()
+    }
+
+    /// Pause, stop or a mic switch. Apple's: the line is kept as it is. Nemotron: the audio not yet decoded is
+    /// finished first, so the last words still arrive (a moment later).
+    private func endListening() {
+        if let stream {
+            box.setStream(nil)
+            stream.stop()
+            self.stream = nil
+        } else {
+            finishLine()
+            cancelTask()
+        }
+    }
+
+    private func releaseStreamModel() {
+        guard streamModel != nil else { return }
+        streamModel = nil
+        let last = streamListener
+        Task { @MainActor in
+            await last?.value // the last stream may still be finishing its final words
+            SpeechModels.shared.releaseStream()
+        }
+    }
+
+    // MARK: Nemotron stream
+
+    private func beginStream() {
+        guard let streamModel else { recognizerInUse = .apple; return beginTask() }
+        let stream = NemotronStream(manager: streamModel)
+        self.stream = stream
+        box.setStream(stream) // audio queues up while the previous stream finishes
+        let previous = streamListener
+        streamListener = Task { @MainActor in
+            await previous?.value
+            self.streamText = ""
+            self.streamUsed = 0
+            self.lineAudioStart = 0
+            self.streamStartedAt = 0
+            self.flushPending = false
+            await stream.start()
+            for await event in stream.events { self.handle(event, from: stream) }
+        }
+    }
+
+    private func handle(_ event: NemotronStream.Event, from stream: NemotronStream) {
+        switch event {
+        case .text(let text):
+            streamText = text
+            showStreamText(from: stream, final: false)
+        case .flushed(let text):
+            streamText = text
+            showStreamText(from: stream, final: true)
+            // The model starts again with no text (it keeps counting audio).
+            streamText = ""
+            streamUsed = 0
+            streamStartedAt = stream.fedSamples
+            lineAudioStart = max(0, stream.fedSamples - NemotronStream.sampleRate)
+            flushPending = false
+        case .failed:
+            // Apple's recognizer carries on for the rest of the session.
+            guard stream === self.stream else { return }
+            finishLine()
+            box.setStream(nil)
+            self.stream = nil
+            releaseStreamModel()
+            recognizerInUse = .apple
+            if state == .live { beginTask() }
+        }
+    }
+
+    /// New words go on the line being heard; each sentence the model has finished becomes a finished line.
+    private func showStreamText(from stream: NemotronStream, final: Bool) {
+        let fresh = String(streamText.dropFirst(streamUsed))
+        let split = CaptionText.finishedSentences(in: fresh)
+        for sentence in split.sentences {
+            setPartial(sentence)
+            finishStreamLine(from: stream)
+        }
+        streamUsed += split.consumed
+        setPartial(split.rest)
+        if final, !split.rest.isEmpty {
+            finishStreamLine(from: stream)
+            streamUsed = streamText.count
+        }
+    }
+
+    private func setPartial(_ text: String) {
+        guard text != partial else { return }
+        if partial.isEmpty { partialStart = elapsed }
+        partial = text
+        lastHeard = .now
+    }
+
+    /// Finishes the line being heard and has the second pass check its punctuation.
+    private func finishStreamLine(from stream: NemotronStream) {
+        let end = stream.fedSamples
+        let start = max(0, lineAudioStart - NemotronStream.sampleRate) // a second before, for context
+        guard let line = finishLine() else { return }
+        // The next sentence has already begun (that's how this one was known to be over): start its audio a bit back.
+        lineAudioStart = max(0, end - 3 * NemotronStream.sampleRate)
+        guard SpeechModels.shared.checksPunctuation else { return }
+        let audio = stream.audio(from: start, to: end)
+        let report = onPunctuationFix
+        Task { @MainActor in
+            guard let second = await SpeechModels.shared.transcribeForPunctuation(audio),
+                  let fix = PunctuationFix.make(line: line.text, second: second) else { return }
+            report(line.id, fix)
+        }
+    }
+
+    /// A pause after a finished sentence ends the line; a long silence starts the stream again with fresh context.
+    private func tickStream() {
+        guard let stream else { return }
+        let quiet = Date().timeIntervalSince(lastHeard)
+        if !partial.isEmpty, !flushPending,
+           (quiet > Self.pause && CaptionText.endsSentence(partial)) || elapsed - partialStart > Self.maxLine {
+            finishStreamLine(from: stream)
+            streamUsed = streamText.count
+        }
+        guard !flushPending, !streamText.isEmpty else { return }
+        let streamSeconds = Double(stream.fedSamples - streamStartedAt) / Double(NemotronStream.sampleRate)
+        if quiet > Self.restartAfterQuiet || (streamSeconds > Self.longestStream && partial.isEmpty && quiet > Self.pause) {
+            flushPending = true
+            stream.flush()
+        }
     }
 
     static let privacyPlace = {

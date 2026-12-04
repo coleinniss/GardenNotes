@@ -29,6 +29,20 @@ extension NoteStore {
             for j in note.captionMarks.indices where note.captionMarks[j].lineID == lineID { note.captionMarks[j].clamp(to: clean) }
         }
     }
+
+    /// The second pass's commas and periods for a finished line. Skipped if the line was corrected by hand meanwhile;
+    /// word highlights move with their words.
+    func applyPunctuationFix(_ lineID: UUID, _ fix: PunctuationFix, in noteID: Note.ID) {
+        update(noteID, touch: false) { note in
+            guard let i = note.transcript.firstIndex(where: { $0.id == lineID }), note.transcript[i].text == fix.original else { return }
+            note.transcript[i].text = fix.revised
+            for j in note.captionMarks.indices where note.captionMarks[j].lineID == lineID {
+                guard let r = note.captionMarks[j].range else { continue }
+                let start = fix.revisedOffset(r.location), end = fix.revisedOffset(r.location + r.length)
+                note.captionMarks[j].range = CaptionMark.CharRange(location: start, length: max(0, end - start))
+            }
+        }
+    }
 }
 
 /// Changing a mark's color swaps its color tag (peach = #exam), like PDF highlights.

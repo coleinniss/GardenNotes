@@ -205,6 +205,7 @@ struct MicrophoneSettings: View {
                         _ = await CaptionEngine.speechAllowed()
                     }
                 }
+                captionModelSection
                 VStack(alignment: .leading, spacing: CNSpace.s2) {
                     Text("MICROPHONE").cnTextStyle(.meta).foregroundStyle(CNColor.textTertiary).padding(.leading, CNSpace.s1)
                     MicrophoneList()
@@ -272,6 +273,46 @@ struct MicrophoneSettings: View {
         Task {
             await tester.start()
             refreshPermissions()
+        }
+    }
+
+    /// The open caption model (Nemotron, plus Parakeet for the punctuation check): on/off, download and status.
+    private var captionModelSection: some View {
+        @Bindable var models = SpeechModels.shared
+        return section("CAPTION MODEL") {
+            VStack(alignment: .leading, spacing: CNSpace.s2) {
+                Toggle(isOn: $models.enabled) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Open caption model").cnTextStyle(.body).foregroundStyle(CNColor.textPrimary)
+                        Text("Better commas and periods. Runs on this device; nothing is sent anywhere.")
+                            .cnTextStyle(.footnote).foregroundStyle(CNColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .disabled(models.status == .unsupported)
+                HStack(spacing: CNSpace.s3) {
+                    Text(captionModelStatus(models.status)).cnTextStyle(.footnote)
+                        .foregroundStyle(models.status == .ready ? CNColor.successText : CNColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if models.enabled, models.status.canPrepare {
+                        Button(SpeechModels.isOnDisk ? "Load" : "Download") { models.prepare() }
+                            .buttonStyle(CNButtonStyle(style: .secondary)).frame(width: 120)
+                    }
+                }
+            }
+            .padding(CNSpace.s3)
+        }
+    }
+
+    private func captionModelStatus(_ status: SpeechModels.Status) -> String {
+        switch status {
+        case .unsupported: "Needs a Mac with Apple silicon. Garden uses Apple’s captions here."
+        case .notDownloaded: SpeechModels.isOnDisk ? "Downloaded. It loads when a session starts."
+                                                   : "Not downloaded yet (about 1 GB). Until then, Garden uses Apple’s captions."
+        case .loading(let p): "Getting ready… \(Int(p * 100))%"
+        case .ready: "Ready. Live sessions use it."
+        case .failed(let message): "Couldn’t load it: \(message) Garden uses Apple’s captions meanwhile."
         }
     }
 

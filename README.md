@@ -78,13 +78,17 @@ flowchart LR
 - **A damaged library is never overwritten.** If the file can't be read, Garden leaves it alone and saves to a recovery file.
 - **`CloudSync` syncs notes and `CloudFiles` syncs their files.** `SyncMerge` combines changes made on two devices.
 - **`Router` handles navigation:** which note, PDF, session or page is open.
-- **`CaptionEngine` makes captions** with Apple's Speech framework (`SFSpeechRecognizer`). A pause of 1.4 seconds ends a line.
+- **`CaptionEngine` makes captions.** On Apple silicon it uses open models through [FluidAudio](https://github.com/FluidInference/FluidAudio) (`SpeechModels`):
+  - NVIDIA Nemotron Speech Streaming runs as one continuous stream (`NemotronStream`), and a line ends where it ends a sentence.
+  - Parakeet TDT v2 then re-hears each finished line, and only its commas and periods are updated (`PunctuationFix`, in `CaptionText`).
+  - Until the models are downloaded (about 1 GB, Settings › Microphone), or on Intel Macs, Apple's Speech framework (`SFSpeechRecognizer`) is used, and a pause of 1.4 seconds ends a line.
 - **Garden works out tagged parts from the text.** `Passage` finds them, and `Garden` arranges them into beds and plants.
 
 ### Privacy
 - iCloud sync is off until you turn it on. Notes then go to your private iCloud storage and nowhere else.
 - Garden has no server of its own and no tracking.
-- Speech is recognized on the device when possible. If that isn't available or keeps failing, **audio may be sent to Apple's speech service**.
+- With the open caption model, speech is recognized on the device only. The models are downloaded once from Hugging Face.
+- With Apple's recognizer, speech is recognized on the device when possible. If that isn't available or keeps failing, **audio may be sent to Apple's speech service**.
 - Zotero import only talks to the Zotero app on the same Mac.
 - Reminders sync uses whichever Reminders account you have set up, such as iCloud.
 

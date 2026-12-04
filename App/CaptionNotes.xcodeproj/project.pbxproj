@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B20000000000000000000001 /* CaptionNotesUI in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000002 /* CaptionNotesUI */; };
+		B200000000000000000000F1 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = B200000000000000000000F2 /* FluidAudio */; };
 		B20000000000000000000070 /* CaptionNotesUI in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000071 /* CaptionNotesUI */; };
 		B20000000000000000000072 /* CaptionNotesWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000073 /* CaptionNotesWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B200000000000000000000D1 /* garden-mock-library.json in Resources */ = {isa = PBXBuildFile; fileRef = B200000000000000000000D2 /* garden-mock-library.json */; };
@@ -88,6 +89,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B20000000000000000000001 /* CaptionNotesUI in Frameworks */,
+				B200000000000000000000F1 /* FluidAudio in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -162,6 +164,7 @@
 			name = CaptionNotes;
 			packageProductDependencies = (
 				B20000000000000000000002 /* CaptionNotesUI */,
+				B200000000000000000000F2 /* FluidAudio */,
 			);
 			productName = CaptionNotes;
 			productReference = B20000000000000000000004 /* Garden.app */;
@@ -269,6 +272,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				B20000000000000000000011 /* XCLocalSwiftPackageReference ".." */,
+				B200000000000000000000F3 /* XCRemoteSwiftPackageReference "FluidAudio" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B20000000000000000000009 /* Products */;
@@ -691,6 +695,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B200000000000000000000F3 /* XCRemoteSwiftPackageReference "FluidAudio" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/FluidInference/FluidAudio.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.18.5;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		B20000000000000000000002 /* CaptionNotesUI */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -699,6 +714,11 @@
 		B20000000000000000000071 /* CaptionNotesUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = CaptionNotesUI;
+		};
+		B200000000000000000000F2 /* FluidAudio */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B200000000000000000000F3 /* XCRemoteSwiftPackageReference "FluidAudio" */;
+			productName = FluidAudio;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

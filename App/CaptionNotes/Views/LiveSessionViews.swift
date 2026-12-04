@@ -733,6 +733,7 @@ struct LiveSessionScreen: View {
             store.update(noteID) { $0.transcript.append(line) }
             checkNames(line)
         }
+        engine.onPunctuationFix = { lineID, fix in store.applyPunctuationFix(lineID, fix, in: noteID) }
         setIdleTimer(disabled: true)
         // The audio is saved next to the note's PDFs; resuming a session would start a new file, so only the first start records.
         if store.note(noteID)?.recording == nil, let file = SessionRecording.newFileURL() {
