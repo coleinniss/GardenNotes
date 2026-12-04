@@ -39,6 +39,11 @@ struct SessionRecording: Codable, Hashable, Sendable {
     var duration: TimeInterval
     var fileURL: URL? { AttachmentStore.directory?.appendingPathComponent(fileName) }
 
+    /// Speech only: mono AAC at 32 kbps, about 14 MB an hour (half of stereo at 64 kbps, and it sounds the same for a voice).
+    static func fileSettings(sampleRate: Double) -> [String: Any] {
+        [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000]
+    }
+
     static func newFileURL() -> (name: String, url: URL)? {
         guard let dir = AttachmentStore.directory else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -100,7 +105,10 @@ private final class RequestBox: @unchecked Sendable {
             if (try? file.write(from: buffer)) != nil { _framesWritten += AVAudioFramePosition(buffer.frameLength) }
             return
         }
-        if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: target) }
+        if converter?.inputFormat != buffer.format {
+            converter = AVAudioConverter(from: buffer.format, to: target)
+            converter?.downmix = true // a stereo mic into the mono recording: both sides, not just the left
+        }
         guard let converter,
               let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity:
                 AVAudioFrameCount(Double(buffer.frameLength) * target.sampleRate / buffer.format.sampleRate) + 64) else { return }
@@ -345,9 +353,7 @@ final class CaptionEngine {
             throw MicError(message: "No microphone is connected, or it isn’t sending audio.")
         }
         if !box.hasFile, let url = recordingURL {
-            let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: format.sampleRate,
-                                           AVNumberOfChannelsKey: min(2, Int(format.channelCount)),
-                                           AVEncoderBitRateKey: 64_000]
+            let settings = SessionRecording.fileSettings(sampleRate: format.sampleRate)
             // If the file can't be made, captions still run; the session just has no recording.
             box.setFile(try? AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false))
         }

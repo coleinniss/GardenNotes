@@ -32,6 +32,9 @@ struct PDFReaderView: View {
             await cloud.files.download(name)
         }
         .onAppear {
+            if let name = store.note(noteID)?.attachments.first(where: { $0.id == attachmentID })?.fileName {
+                StorageCare.markUsed(name)
+            }
             if model == nil { model = ReaderModel(noteID: noteID, attachmentID: attachmentID, store: store, router: router) }
             // Opened from a caption's "p. 12": go to that page once the PDF view is up.
             if let page = router.pdfStartPage {

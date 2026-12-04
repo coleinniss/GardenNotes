@@ -927,6 +927,7 @@ final class RecordingPlayer {
 
     func load(_ recording: SessionRecording) {
         guard player == nil else { return }
+        StorageCare.markUsed(recording.fileName)
         guard let url = recording.fileURL, let p = try? AVAudioPlayer(contentsOf: url) else { failed = true; return }
         p.prepareToPlay()
         player = p

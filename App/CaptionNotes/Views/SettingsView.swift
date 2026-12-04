@@ -1,5 +1,5 @@
 //  SettingsView.swift
-//  Settings › Keyboard Shortcuts, Microphone (MicrophoneViews.swift), Reminders.
+//  Settings › Keyboard Shortcuts, Microphone (MicrophoneViews.swift), Storage (StorageSettings.swift), Reminders.
 //  Keyboard Shortcuts: every command with its shortcut. Click a shortcut and press new keys to change it.
 //  Keys that another command or the system already uses are refused, with a message saying which one.
 //  Mac: the Settings window (⌘,). iPad: a sheet from the gear in the sidebar (⌘, too).
@@ -29,6 +29,8 @@ struct SettingsView: View {
                 .tabItem { Label("Captions", systemImage: "captions.bubble") }
             CloudSettings()
                 .tabItem { Label("iCloud", systemImage: "icloud") }
+            StorageSettings()
+                .tabItem { Label("Storage", systemImage: "internaldrive") }
             RemindersSettings()
                 .tabItem { Label("Reminders", systemImage: "checklist") }
             #if DEBUG
@@ -54,6 +56,9 @@ struct SettingsView: View {
                 }
                 NavigationLink { CloudSettings().navigationTitle("iCloud") } label: {
                     Label("iCloud", systemImage: "icloud")
+                }
+                NavigationLink { StorageSettings().navigationTitle("Storage") } label: {
+                    Label("Storage", systemImage: "internaldrive")
                 }
                 NavigationLink { RemindersSettings().navigationTitle("Reminders") } label: {
                     Label("Reminders", systemImage: "checklist")

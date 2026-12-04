@@ -57,6 +57,7 @@ struct LivePDFPane: View {
                     count = total
                     onPage(index)
                 }
+                .onAppear { StorageCare.markUsed(pdf.url.lastPathComponent) }
             }
         }
         .background(CNColor.bgSunken)

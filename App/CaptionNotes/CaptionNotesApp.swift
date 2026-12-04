@@ -41,6 +41,11 @@ struct CaptionNotesApp: App {
                     #endif
                 }
                 .onAppear { store.widgets?.start(); store.cloud?.start() }
+                // Settings › Storage rules, once sync has had a moment to send new files.
+                .task {
+                    try? await Task.sleep(for: .seconds(60))
+                    await StorageCare.tidy(store)
+                }
                 .onOpenURL { router.handle(url: $0, store: store) }
                 #if os(macOS)
                 // Quitting doesn't always change the scene phase first.

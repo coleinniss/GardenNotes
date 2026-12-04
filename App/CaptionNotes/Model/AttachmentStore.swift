@@ -1,6 +1,7 @@
 //  AttachmentStore.swift
 //  Imports PDFs (drag and drop, Files picker) and renders first-page thumbnails with PDFKit.
 
+import CryptoKit
 import Foundation
 import PDFKit
 import SwiftUI
@@ -55,19 +56,60 @@ enum AttachmentStore {
         guard let document = PDFDocument(url: source), !document.isLocked else { throw AttachmentError.unreadable(displayName) }
 
         let id = UUID()
-        let fileName = "\(id.uuidString).pdf"
-        guard let destination = directory?.appendingPathComponent(fileName) else { throw AttachmentError.copyFailed(displayName) }
-        do {
-            try FileManager.default.copyItem(at: source, to: destination)
-        } catch {
-            throw AttachmentError.copyFailed(displayName)
+        let fileName: String
+        if let same = copyAlreadyHere(of: source) {
+            fileName = same // the same PDF in another note: both use one file (files never change once saved)
+        } else {
+            fileName = "\(id.uuidString).pdf"
+            guard let destination = directory?.appendingPathComponent(fileName) else { throw AttachmentError.copyFailed(displayName) }
+            do {
+                try FileManager.default.copyItem(at: source, to: destination)
+            } catch {
+                throw AttachmentError.copyFailed(displayName)
+            }
         }
+
+        StorageCare.markUsed(fileName)
 
         let metadataTitle = (document.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let fileTitle = (displayName as NSString).deletingPathExtension
         let title = (metadataTitle?.isEmpty == false && metadataTitle!.count < 120) ? metadataTitle! : fileTitle
         return Attachment(id: id, title: title, fileName: fileName, pageCount: document.pageCount)
+    }
+
+    /// A PDF already in the attachments folder with exactly the same bytes, so it isn't stored twice.
+    /// Only files of the same size are read and compared.
+    static func copyAlreadyHere(of source: URL) -> String? {
+        guard let directory, let size = fileSize(source),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return nil }
+        var sourceHash: SHA256.Digest?
+        for name in names.sorted() where name.hasSuffix(".pdf") && CloudFiles.isSafe(name) {
+            let candidate = directory.appendingPathComponent(name)
+            guard fileSize(candidate) == size else { continue }
+            if sourceHash == nil { sourceHash = hash(of: source) }
+            guard let sourceHash else { return nil }
+            if hash(of: candidate) == sourceHash { return name }
+        }
+        return nil
+    }
+
+    static func fileSize(_ url: URL) -> Int? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? nil
+    }
+
+    /// Read in 1 MB pieces, so a big textbook isn't loaded whole.
+    static func hash(of url: URL) -> SHA256.Digest? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        do {
+            // nil or empty at the end of the file.
+            while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+        } catch {
+            return nil
+        }
+        return hasher.finalize()
     }
 
     /// Load PDFs from drop item providers. Each file is copied inside the provider callback,

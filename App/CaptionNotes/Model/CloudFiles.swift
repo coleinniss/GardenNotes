@@ -1,7 +1,8 @@
 //  CloudFiles.swift
 //  The files notes hold (PDFs, pictures, recordings), in your private iCloud storage beside the notes.
 //  A file never changes once it's saved, so it's sent once. Pictures come down by themselves; PDFs and recordings
-//  when you open them. Nothing here ever deletes a file, on this device or in iCloud.
+//  when you open them. Files leave only through Settings › Storage (StorageCare): a copy here once iCloud has
+//  confirmed it holds the whole file, or a recording from both places once it's past "Keep 30 days".
 
 import CloudKit
 import Foundation
@@ -134,6 +135,42 @@ final class CloudFiles {
         }
         guard !Task.isCancelled else { return }
         inCloud.insert(name)
+        saveState()
+    }
+
+    // MARK: Storage
+
+    /// Sent from here, or came down from iCloud.
+    func isInCloud(_ name: String) -> Bool { inCloud.contains(name) }
+
+    /// Asks iCloud whether it holds the whole file (the same size as the copy here). Only then may this device
+    /// remove its copy. Any doubt (no connection, not found, a different size) is a no.
+    func confirmInCloud(_ name: String) async -> Bool {
+        guard Self.isSafe(name), inCloud.contains(name),
+              let url = AttachmentStore.directory?.appendingPathComponent(name),
+              let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int, size > 0 else { return false }
+        let id = CKRecord.ID(recordName: name, zoneID: zoneID)
+        guard let found = try? await database.records(for: [id], desiredKeys: ["size"])[id],
+              let record = try? found.get() else { return false }
+        return record["size"] as? Int == size
+    }
+
+    /// Deletes files from iCloud for good (recordings past "Keep 30 days"). Ones that are already gone count as deleted.
+    func deleteFromCloud(_ names: [String]) async {
+        let names = names.filter(Self.isSafe)
+        guard !names.isEmpty else { return }
+        let ids = names.map { CKRecord.ID(recordName: $0, zoneID: zoneID) }
+        do {
+            let (_, deletes) = try await database.modifyRecords(saving: [], deleting: ids)
+            for (id, result) in deletes {
+                if case .failure(let error) = result, (error as? CKError)?.code != .unknownItem { continue }
+                inCloud.remove(id.recordName)
+            }
+        } catch let error as CKError where error.code == .zoneNotFound || error.code == .userDeletedZone {
+            names.forEach { inCloud.remove($0) }
+        } catch {
+            log("delete: \(error)")
+        }
         saveState()
     }
 
